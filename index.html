@@ -25,7 +25,7 @@
   --border2:   #2c3258;
   --fg:        #dde3f4;
   --fg2:       #7a88b0;
-  --fg3:       #424d6e;
+  --fg3:       #7682a8;
   --accent:    #3b82f6;
   --accent-bg: rgba(59,130,246,.08);
   --green:     #10d991;
@@ -948,7 +948,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v6.4</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v6.5</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1190,7 +1190,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.4
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.5
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1707,8 +1707,29 @@ function setIDXStatus(text){
 // ─── IDX DATA via Yahoo Finance (through CORS proxy) ───
 // TradingView's WebSocket rejects the GitHub Pages origin, and Stooq/Yahoo
 // have no CORS headers, so a static site must route through a CORS proxy.
-// We try a chain of proxies, cache the last good result in localStorage, and
-// degrade gracefully (last close) when the market is shut or a fetch fails.
+// Free proxies come and go, so prices first come from a file that a GitHub
+// workflow (.github/workflows/idx-prices.yml) refreshes during market hours.
+// The proxies are the backup; the last good result is cached in localStorage.
+const IDX_FILE = 'https://raw.githubusercontent.com/Iqbaall24/Portfolio/idx-data/idx.json';
+let idxFile = null; // {at, load: Promise<{updated, symbols}>}, read again after 5 minutes
+function readIDXFile(){
+  if(!idxFile || Date.now() - idxFile.at > 290000){
+    idxFile = {at: Date.now(), load: fetch(IDX_FILE, {signal: AbortSignal.timeout(15000)})
+      .then(r => { if(!r.ok) throw new Error('idx file '+r.status); return r.json(); })};
+    idxFile.load.catch(() => {});
+  }
+  return idxFile.load;
+}
+// Same shape as a Yahoo answer. Throws if the file or the symbol is missing.
+async function fileDaily(sym, query, maxAge){
+  const {updated, symbols} = await readIDXFile();
+  const s = symbols[decodeURIComponent(sym)];
+  if(!s || Date.now() - updated > maxAge) throw new Error('no fresh file data for ' + sym);
+  const days = {'range=5d': 8, 'range=6mo': 183}[query];
+  const from = days ? Date.now() - days*86400000 : (+(query.match(/period1=(\d+)/) || [])[1] || 0) * 1000;
+  return {meta: {regularMarketPrice: s.price, regularMarketTime: s.time},
+    bars: s.bars.map(b => [b[0]*1000, b[1]]).filter(b => b[0] >= from)};
+}
 const CORS_PROXIES = [
   u => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
   u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
@@ -1717,6 +1738,7 @@ const CORS_PROXIES = [
 
 // Returns {meta, bars: [[sessionOpenMs, close], ...]} for an IDX symbol
 async function yahooDaily(sym, query){
+  try{ return await fileDaily(sym, query, 4*86400000); }catch(e){ /* try the proxies */ }
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${IDX_TICKERS[sym] || sym}?interval=1d&${query}`;
   for(const mk of CORS_PROXIES){
     try{
@@ -1730,7 +1752,7 @@ async function yahooDaily(sym, query){
       return {meta: res.meta, bars};
     }catch(e){ /* try next proxy */ }
   }
-  throw new Error('all CORS proxies failed');
+  return fileDaily(sym, query, Infinity); // an old price beats none
 }
 
 async function fetchIDXData(){
@@ -2300,6 +2322,7 @@ async function buildChartData(){
     return {steps: qty, marks, flows: steps.map(s => [at(s), s.flow])};
   };
   const holdings = traded.map(({a, type}) => ({sym: a.symbol, type, cost: a.avgBuy,
+    rates: a.trades.filter(t => t.rate > 0 && t.date !== '—'),
     ...replay(a.trades)}));
   const crypto = holdings.filter(h => h.type === 'crypto'), stocks = holdings.filter(h => h.type === 'idx');
   const trades = traded.flatMap(x => x.a.trades);
@@ -2312,7 +2335,10 @@ async function buildChartData(){
   const flatIDX = stocks.some(s => !s.bars.length);
   // Yahoo has bank USD/IDR; scale it so its latest value equals today's USDT/IDR
   const fxScale = fxBars.length ? usdtIDR / fxBars[fxBars.length-1][1] : 1;
-  const rateAt  = t => fxBars.length ? (stepAt(fxBars, t) ?? fxBars[0][1]) * fxScale : usdtIDR;
+  // Without it, use the rates written on your own trades
+  const ownFx   = sortTrades(crypto.flatMap(h => h.rates)).map(t => [at(t), t.rate]);
+  const rateAt  = t => fxBars.length ? (stepAt(fxBars, t) ?? fxBars[0][1]) * fxScale
+    : stepAt(ownFx, t) ?? ownFx[0]?.[1] ?? usdtIDR;
   // Stock price at t: the last session that had closed by then (09:00 UTC)
   const stockAt = (s, t) => !s.bars.length ? stepAt(s.marks, t) ?? s.marks[0]?.[1] ?? idxPrices[s.sym] ?? s.cost
     : stepAt(s.bars, t - 7*3600000) ?? s.bars[0][1];
@@ -2384,7 +2410,7 @@ async function buildChartData(){
         idx:    shown.map(p => Math.round(p.idx)),
         closed: !!c.closed, flows, start: base.t, startVal: base.crypto + base.idx, end: c.closed ? c.endTime : null,
         range: fmtChartRange(shown.length ? Math.max(shown[0].open, c.from) : c.from, c.closed ? c.endTime : Date.now()),
-        sub: c.sub + ' · IDR' + (flatIDX ? ' · some IDX prices from your trades' : '') + (fxBars.length ? '' : ' · at today\'s USDT/IDR'),
+        sub: c.sub + ' · IDR' + (flatIDX ? ' · some IDX prices from your trades' : '') + (fxBars.length ? '' : ' · USDT/IDR from your trades'),
       };
     }catch(e){ /* this period shows "Chart data unavailable" */ }
   }));

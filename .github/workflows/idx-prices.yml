@@ -1,0 +1,50 @@
+name: IDX prices
+
+on:
+  schedule: # UTC; IDX trades 09:00-16:15 WIB (02:00-09:15 UTC), Monday to Friday
+    - cron: '7,37 2-9 * * 1-5'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/idx-prices.yml', '.github/scripts/idx-prices.mjs']
+
+permissions:
+  contents: read
+
+concurrency: idx-prices-${{ github.ref }}
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/scripts/idx-prices.mjs index.html "$RUNNER_TEMP/idx.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idx
+          path: ${{ runner.temp }}/idx.json
+          retention-days: 1
+
+  # Only from main: replaces the single commit on the idx-data branch
+  publish:
+    needs: fetch
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: idx
+          path: ${{ runner.temp }}
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout --orphan idx-data
+          git rm -rfq .
+          cp "$RUNNER_TEMP/idx.json" idx.json
+          git add idx.json
+          git commit -qm 'Update IDX prices'
+          git push --force origin idx-data
