@@ -1,6 +1,6 @@
 {
   // Cloudflare: one Worker serves the page and saves the trades in a database.
-  "name": "iqbal-capital",
+  "name": "app",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
