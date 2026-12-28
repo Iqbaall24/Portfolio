@@ -232,7 +232,7 @@ td:first-child{text-align:left;}
 .modal-close{background:none;border:none;color:var(--fg2);cursor:pointer;font-size:18px;
   padding:2px 7px;border-radius:4px;transition:.15s;line-height:1;}
 .modal-close:hover{color:var(--fg);background:var(--bg-hover);}
-.modal-type-row{display:flex;gap:6px;margin-bottom:14px;}
+.modal-type-row{flex-wrap:wrap;display:flex;gap:6px;margin-bottom:14px;}
 .type-btn{flex:1;padding:7px 10px;border-radius:7px;border:1px solid var(--border);
   background:none;color:var(--fg2);font-family:inherit;font-size:13px;font-weight:500;
   cursor:pointer;transition:.15s;text-align:center;}
@@ -648,6 +648,12 @@ body.detail-open{overflow:hidden;}
 @media(max-width:860px){.dsummary{grid-template-columns:minmax(0,1fr);}}
 @media(max-width:480px){.title-row .spacer{display:none;} .title-row .ph-title{width:100%;} .inv-hdr .e-sm{flex:1;}}
 
+.gl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg2);cursor:pointer;} .gl input{accent-color:var(--accent);width:15px;height:15px;}
+.gl-row td{padding-top:14px;font-size:11px;font-weight:700;color:var(--fg2);text-align:left;} .gl-sum td{font-weight:600;border-bottom:1px solid var(--border2);}
+#graphType{width:auto;}
+.price-input-row > span{align-self:center;font-size:12px;color:var(--fg2);white-space:nowrap;}
+#mOld,#mNew{flex:1;min-width:0;}
+
 /* ── VIEW OPTIONS ── */
 .rep-export{float:right;}
 .custom-range{display:inline-flex;align-items:center;gap:6px;color:var(--fg2);} .custom-range .e-sm{width:auto;}
@@ -786,7 +792,6 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <div class="field-row checks">
         <label><input type="checkbox" data-ui="closed"> Closed positions</label>
         <label><input type="checkbox" data-ui="graph"> Graph</label>
-        <label><input type="checkbox" data-ui="split"> Graph per market</label>
       </div>
     </div>
   </div>
@@ -824,7 +829,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <div class="m-val" id="mCap">—</div>
       <div class="m-sub" id="mCapAmt">—</div>
     </div>
-    <div class="metric" title="Dividends received, as % of the cost of everything held and sold">
+    <div class="metric" title="Dividends received, as % of the cost of everything you bought">
       <div class="m-lbl">Dividends</div>
       <div class="m-val" id="mDiv">—</div>
       <div class="m-sub" id="mDivAmt">—</div>
@@ -839,7 +844,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <div class="m-val" id="mReal">—</div>
       <div class="m-sub" id="mRealAmt">—</div>
     </div>
-    <div class="metric" title="Capital + currency + realized + dividends, as % of the cost of everything held and sold">
+    <div class="metric" title="Capital + currency + realized + dividends, as % of the cost of everything you bought">
       <div class="m-lbl">Total Return</div>
       <div class="m-val" id="mTot">—</div>
       <div class="m-sub" id="mTotAmt">—</div>
@@ -849,17 +854,23 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
   <!-- CHART -->
   <div class="chart-card" id="chartCard">
     <div class="chart-hdr">
-      <div class="chart-ttl">Investment Value</div>
+      <div class="chart-ttl" id="chartTtl">Investment Value</div>
       <div class="chart-meta">
         <span class="chart-change pos" id="chartChangePct" title="Gain in this period ÷ (value at the start + money added). Deposits and withdrawals are not counted as gain. Dividends are included.">—</span>
         <span class="chart-sub" id="chartSub"></span>
+        <select class="e-sm" id="graphType" aria-label="Graph type">
+          <option value="total">Value</option>
+          <option value="market">Value by market</option>
+          <option value="stack">Value by market, stacked</option>
+          <option value="growth">Gain per period</option>
+        </select>
       </div>
     </div>
     <div class="chart-wrap">
       <canvas id="pfChart"></canvas>
       <div class="chart-msg" id="chartMsg">Loading chart…</div>
     </div>
-    <div class="legend" id="chartLegend" hidden><span><i style="background:#10b981"></i>Total</span><span><i style="background:#e07b00"></i>Crypto</span><span><i style="background:#3b82f6"></i>IDX</span></div>
+    <div class="legend" id="chartLegend" hidden><span id="legTotal"><i style="background:#10b981"></i>Total</span><span><i style="background:#e07b00"></i>Crypto</span><span><i style="background:#3b82f6"></i>IDX</span></div>
     <div class="rep-note" id="undatedNote" style="margin:10px 0 0;" hidden></div>
     <div class="chart-clock-bar">
       <span class="chart-clock"><span id="witClock">—:—:—</span><span class="tz-lbl">UTC</span></span>
@@ -871,6 +882,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
     <div><div class="inv-ttl">Your investments</div><div class="inv-sub" id="invSub"></div></div>
     <div class="spacer"></div>
     <input type="search" class="e-sm" id="invSearch" placeholder="Search asset" aria-label="Search asset">
+    <label class="gl"><input type="checkbox" data-ui="gains"> Split gains &amp; losses</label>
     <div class="curr-toggle" title="Show the Return column as">
       <button class="curr-btn" data-unit="idr">IDR</button>
       <button class="curr-btn" data-unit="pct">%</button>
@@ -970,6 +982,8 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <button class="type-btn active" id="mTradeBuy" onclick="setTradeType('buy')">Buy</button>
       <button class="type-btn" id="mTradeSell" onclick="setTradeType('sell')">Sell</button>
       <button class="type-btn" id="mTradeDividend" onclick="setTradeType('dividend')">Dividend</button>
+      <button class="type-btn" id="mTradeTransfer" onclick="setTradeType('transfer')">Transfer out</button>
+      <button class="type-btn" id="mTradeSplit" onclick="setTradeType('split')">Split</button>
     </div>
     <!-- Smart asset search -->
     <div class="modal-field">
@@ -990,13 +1004,23 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <label class="modal-lbl">Amount Received (IDR)</label>
       <input type="number" class="modal-input" id="mAmount" placeholder="0" min="0" step="any">
       <div class="modal-hint">After tax, as it arrived in your account.</div>
+      <label class="modal-lbl" style="margin-top:12px;">Tax Deducted (IDR, optional)</label>
+      <input type="number" class="modal-input" id="mTax" placeholder="0" min="0" step="any">
+    </div>
+    <div class="modal-field" id="mRatioField" hidden>
+      <label class="modal-lbl">Split Ratio</label>
+      <div class="price-input-row"><input type="number" class="modal-input" id="mOld" min="0" step="any" aria-label="Old shares"><span>old →</span>
+        <input type="number" class="modal-input" id="mNew" min="0" step="any" aria-label="New shares"><span>new</span></div>
+      <div class="modal-hint">Split 1:5 is 1 old → 5 new. Reverse split 10:1 is 10 old → 1 new. Total cost stays the same.</div>
     </div>
     <div id="mTradeFields">
     <div class="modal-field">
       <label class="modal-lbl">Quantity</label>
       <input type="number" class="modal-input" id="mQty" placeholder="0" min="0" step="any" oninput="updateModalTotal()">
       <div class="modal-hint" id="mQtyHint"></div>
+      <div class="modal-hint" id="mOutHint" hidden>For assets you sent to someone or to a wallet not tracked here. They leave at average cost, without profit or loss.</div>
     </div>
+    <div id="mPriceFields">
     <div class="modal-field">
       <label class="modal-lbl">Price per Unit</label>
       <div class="price-input-row">
@@ -1024,12 +1048,14 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <div class="mono modal-total-box" id="mTotal">—</div>
     </div>
     </div>
+    </div>
     <div class="modal-field">
       <label class="modal-lbl">Notes (optional)</label>
       <input type="text" class="modal-input" id="mNotes" placeholder="e.g.: bought on Pintu">
     </div>
     <div class="modal-actions">
       <button class="btn btn-primary" onclick="saveAddTrade()">Save Trade</button>
+      <button class="btn" id="mAnother" onclick="saveAddTrade(true)">Save &amp; add another</button>
       <button class="btn" onclick="closeAddModal()">Cancel</button>
     </div>
   </div>
@@ -1150,7 +1176,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       </div>
       <div class="trade-tbl-wrap">
         <table class="trade-tbl">
-          <thead><tr><th>Date paid</th><th>Notes</th><th>Amount (IDR)</th><th></th></tr></thead>
+          <thead><tr><th>Date paid</th><th>Notes</th><th>Gross (IDR)</th><th>Tax</th><th>Net (IDR)</th><th></th></tr></thead>
           <tbody id="dDivBody"></tbody>
         </table>
       </div>
@@ -1162,7 +1188,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.2
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.3
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1206,6 +1232,8 @@ const IDX_TICKERS = {
 // ─── POSITION MATH (weighted average cost) ───
 // Trade shapes:
 //   buy / sell : {id, date, type, qty, price, rate, fee, notes}   fee is IDR
+//   transfer   : {id, date, type, qty, notes}            leaves the portfolio at cost, no profit or loss
+//   split      : {id, date, type, ratio, notes}          IDX: 1 share becomes `ratio` shares
 //                price is USD for crypto, IDR for IDX; rate is USDT/IDR on the trade date (1 for IDX)
 //   dividend   : {id, date, type, amount, notes}   amount is IDR received
 //   adjust     : {id, date, type, qty, costUSD, costIDR, notes}
@@ -1220,9 +1248,10 @@ function sortTrades(trades){
 }
 
 function computePosition(trades){
-  let qty = 0, costUSD = 0, costIDR = 0, realized = 0, soldCost = 0, income = 0, oversold = false;
-  const sales = [], steps = []; // steps: quantity held after each trade
+  let qty = 0, costUSD = 0, costIDR = 0, realized = 0, soldCost = 0, outCost = 0, income = 0, oversold = false;
+  const sales = [], outs = [], steps = []; // steps: quantity held after each trade, and money moved by it
   sortTrades(trades).forEach(t => {
+    let flow = tradeFlow(t), ratio = 1;
     if(t.type === 'buy'){
       qty     += t.qty;
       costUSD += t.qty * t.price + t.fee / t.rate;
@@ -1233,6 +1262,20 @@ function computePosition(trades){
       costIDR  = Math.max(0, costIDR + t.costIDR);
     } else if(t.type === 'dividend'){
       income  += t.amount;
+    } else if(t.type === 'split'){
+      if(!(qty > 0)) oversold = true;
+      ratio = t.ratio;
+      qty  *= ratio;
+    } else if(t.type === 'transfer'){
+      if(t.qty > qty + EPS) oversold = true;
+      const frac = qty > 0 ? Math.min(t.qty, qty) / qty : 0;
+      const cost = costIDR * frac;
+      outs.push({date: t.date, cost});
+      flow     = -cost;
+      outCost += cost;
+      costUSD -= costUSD * frac;
+      costIDR -= cost;
+      qty     -= Math.min(t.qty, qty);
     } else {
       if(t.qty > qty + EPS) oversold = true;
       const sold = Math.min(t.qty, qty);
@@ -1250,9 +1293,9 @@ function computePosition(trades){
       if(qty < -EPS) oversold = true;
       qty = 0; costUSD = 0; costIDR = 0;
     }
-    steps.push({date: t.date, qty, cost: costIDR});
+    steps.push({date: t.date, qty, cost: costIDR, flow, ratio});
   });
-  return {qty, costUSD, costIDR, realized, soldCost, income, sales, steps, oversold};
+  return {qty, costUSD, costIDR, realized, soldCost, outCost, income, sales, outs, steps, oversold};
 }
 
 // Refresh an asset's derived fields from its trades (trades are the source of truth)
@@ -1264,6 +1307,7 @@ function recalcAssetFromTrades(asset, type){
   asset.costUSD  = type === 'crypto' ? p.costUSD : 0;
   asset.realized = p.realized;
   asset.soldCost = p.soldCost;
+  asset.outCost  = p.outCost;
   asset.income   = p.income;
   asset.avgBuy     = p.qty > 0 ? p.costIDR / p.qty : 0;
   asset.avgBuyUSDT = type === 'crypto' && p.qty > 0 ? p.costUSD / p.qty : 0;
@@ -1303,15 +1347,27 @@ function cleanTrade(r, type){
   if(t.type === 'dividend'){
     t.amount = num(r.amount, 'dividend amount');
     if(t.amount <= 0) throw new Error('dividend amount must be positive');
+    t.tax = num(r.tax ?? 0, 'tax');
+    if(t.tax < 0) throw new Error('tax cannot be negative');
+    return t;
+  }
+  if(t.type === 'split'){
+    if(type !== 'idx') throw new Error('splits are for IDX stocks');
+    t.ratio = num(r.ratio, 'split ratio');
+    if(t.ratio <= 0 || t.ratio === 1) throw new Error('the split ratio must be positive and not 1');
     return t;
   }
   t.qty = num(r.qty, 'qty');
+  if(t.type === 'transfer'){
+    if(t.qty <= 0) throw new Error('qty must be positive');
+    return t;
+  }
   if(t.type === 'adjust'){
     t.costUSD = num(r.costUSD, 'cost adjustment');
     t.costIDR = num(r.costIDR, 'cost adjustment');
     return t;
   }
-  if(t.type !== 'buy' && t.type !== 'sell') throw new Error('side must be buy, sell, dividend or adjust');
+  if(t.type !== 'buy' && t.type !== 'sell') throw new Error('side must be buy, sell, dividend, transfer, split or adjust');
   t.price = num(r.price, 'price');
   t.rate  = type === 'crypto' ? num(r.rate, 'USDT/IDR rate') : 1;
   t.fee   = num(r.fee ?? 0, 'fee');
@@ -1429,17 +1485,20 @@ let chartData = {};        // period -> {labels, values, range, sub, closed}
 
 // Display options, remembered per browser
 const SKU = 'iqbal_pf_ui';
-const ui = {closed: true, graph: true, split: false, unit: 'pct', cols: ['avg','price','day','cap','qty','val','ret'], sort: {crypto: null, idx: null}};
+const ui = {closed: true, graph: true, gains: false, graphType: 'total', unit: 'pct', cols: ['avg','price','day','cap','qty','val','ret'], sort: {crypto: null, idx: null}};
 try{
   const u = JSON.parse(localStorage.getItem(SKU)) || {};
-  ['closed','graph','split'].forEach(k => { if(typeof u[k] === 'boolean') ui[k] = u[k]; });
+  ['closed','graph','gains'].forEach(k => { if(typeof u[k] === 'boolean') ui[k] = u[k]; });
   if(u.unit === 'idr') ui.unit = 'idr';
+  if(['total','market','stack','growth'].includes(u.graphType)) ui.graphType = u.graphType;
+  else if(u.split) ui.graphType = 'market';
   if(Array.isArray(u.cols)) ui.cols = u.cols.filter(k => typeof k === 'string');
 }catch(e){}
 function applyUI(){
-  try{ localStorage.setItem(SKU, JSON.stringify({closed: ui.closed, graph: ui.graph, split: ui.split, unit: ui.unit, cols: ui.cols})); }catch(e){}
+  try{ localStorage.setItem(SKU, JSON.stringify({closed: ui.closed, graph: ui.graph, gains: ui.gains, graphType: ui.graphType, unit: ui.unit, cols: ui.cols})); }catch(e){}
   document.querySelectorAll('[data-ui]').forEach(c => { c.checked = ui[c.dataset.ui]; });
   document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === ui.unit));
+  document.getElementById('graphType').value = ui.graphType;
   document.getElementById('chartCard').hidden = !ui.graph;
   if(chart && ui.graph) chart.resize(); // it cannot measure itself while hidden
   switchPeriod(activePeriod);
@@ -1471,8 +1530,10 @@ function tableReturn(a, type){
   const r = assetReturns(a, type);
   return {total: r.total, pct: a.qty > 0 && !r.v.priced ? null : r.pct};
 }
+// Everything ever bought: still held, sold, or transferred out
+function invested(x){ return (x.cost ?? x.costBase) + x.soldCost + x.outCost; }
 function totalReturn(t){
-  const total = t.gain + t.realized + t.income, base = t.cost + t.soldCost;
+  const total = t.gain + t.realized + t.income, base = invested(t);
   return {total, pct: base > 0 ? total / base * 100 : null};
 }
 let invQuery = '';
@@ -1546,10 +1607,11 @@ function valuePosition(a, type){
 }
 
 function groupTotals(type){
-  const t = {val:0, cost:0, capital:0, fx:0, realized:0, soldCost:0, income:0, prev:0, dayAmt:0, dayKnown:false, unpriced:0};
+  const t = {val:0, cost:0, capital:0, fx:0, realized:0, soldCost:0, outCost:0, income:0, prev:0, dayAmt:0, dayKnown:false, unpriced:0};
   S[type].forEach(a => {
     t.realized += a.realized;
     t.soldCost += a.soldCost;
+    t.outCost  += a.outCost;
     t.income   += a.income;
     if(!(a.qty > 0)) return;
     const v = valuePosition(a, type);
@@ -1569,7 +1631,7 @@ function groupTotals(type){
 function portfolioTotals(){
   const crypto = groupTotals('crypto'), idx = groupTotals('idx');
   const t = {crypto, idx};
-  ['val','cost','capital','fx','gain','realized','soldCost','income','prev','dayAmt','unpriced']
+  ['val','cost','capital','fx','gain','realized','soldCost','outCost','income','prev','dayAmt','unpriced']
     .forEach(k => { t[k] = crypto[k] + idx[k]; });
   t.total = t.gain + t.realized + t.income;
   t.dayPct = (crypto.dayKnown || idx.dayKnown) && t.prev > 0 ? t.dayAmt / t.prev * 100 : null;
@@ -1833,8 +1895,8 @@ function recalc(){
   show('mCap',  pct(t.capital, t.cost), t.capital);
   show('mCur',  pct(t.fx, t.cost), t.fx);
   show('mReal', pct(t.realized, t.soldCost), t.realized);
-  show('mDiv',  pct(t.income, t.cost + t.soldCost), t.income);
-  show('mTot',  pct(t.total, t.cost + t.soldCost), t.total);
+  show('mDiv',  pct(t.income, invested(t)), t.income);
+  show('mTot',  pct(t.total, invested(t)), t.total);
 
   if(chart){
     const vals = periodValues(t);
@@ -1964,14 +2026,28 @@ function renderMarket(type, label, bodyId){
     sort?.k === k ? (sort.d > 0 ? 'ascending' : 'descending') : 'none'}">${l}</th>`;
   setHTML(type+'Head', `<tr>${th('name','Asset')}${cols.map(c => th(c.k, c.l[type] || c.l)).join('')}</tr>`);
 
-  document.getElementById(bodyId+'Body').innerHTML = rows.map(({a, i}) => {
+  const rowHTML = ({a, i}) => {
     const v = valuePosition(a, type);
     const pair = type === 'idx' ? '' : `<div class="apair">${a.symbol === 'USDT' ? 'USDT/IDR' : a.symbol+'/USDT'}</div>`;
     return `<tr${editMode ? '' : ` class="row-click" onclick="openDetail('${type}',${i})"`}>
       <td><div class="asset">${logoCell(type, a.symbol, a.color)}
         <div><div class="aname">${a.symbol}</div><div class="afull">${a.name}</div>${pair}</div></div></td>
       ${cols.map(c => `<td>${holdingCell(c.k, a, type, i, v)}</td>`).join('')}</tr>`;
-  }).join('') || `<tr><td colspan="${cols.length + 1}" class="trade-empty">${invQuery ? 'No match' : 'No open positions'}</td></tr>`;
+  };
+  let html;
+  if(ui.gains && !editMode){
+    const parts = [[], [], []]; // gains, losses, never traded or no price
+    rows.forEach(r => { const x = tableReturn(r.a, type); parts[x.pct === null ? 2 : x.total >= 0 ? 0 : 1].push(r); });
+    html = parts.map((list, n) => {
+      if(!list.length) return '';
+      if(n === 2) return (parts[0].length || parts[1].length ? `<tr class="gl-row"><td colspan="${cols.length + 1}">No result</td></tr>` : '') + list.map(rowHTML).join('');
+      const val = sum(list, r => valuePosition(r.a, type).valIDR), total = sum(list, r => tableReturn(r.a, type).total), base = sum(list, r => invested(r.a));
+      const cell = {val: () => duoCell(val / usdtIDR, val), ret: () => returnPill(total / base * 100, total)};
+      return `<tr class="gl-row"><td colspan="${cols.length + 1}">${n ? 'Losses' : 'Gains'}</td></tr>` + list.map(rowHTML).join('')
+        + `<tr class="gl-sum"><td>Total ${n ? 'losses' : 'gains'}</td>${cols.map(c => `<td>${cell[c.k] ? cell[c.k]() : ''}</td>`).join('')}</tr>`;
+    }).join('');
+  } else html = rows.map(rowHTML).join('');
+  document.getElementById(bodyId+'Body').innerHTML = html || `<tr><td colspan="${cols.length + 1}" class="trade-empty">${invQuery ? 'No match' : 'No open positions'}</td></tr>`;
 
   // Return is on total cost, not an average of percentages
   const foot = {val: () => duoCell(tot.val / usdtIDR, tot.val), cost: () => `<span class="mono">${fInt(tot.cost)}</span>`,
@@ -2010,21 +2086,53 @@ function periodValues(t){
   return vals;
 }
 
-// Total alone, or total + crypto + IDX when split
+// Gain between points, without deposits: per month on long ranges, else per day.
+// The bars add up to the gain shown for the whole period.
+function growthBars(pd, vals){
+  const end = pd.end || Date.now(), long = end - pd.times[0] > 120 * 86400000;
+  const key = t => new Date(t).toISOString().slice(0, long ? 7 : 10);
+  const bars = [];
+  let from = pd.start, prev = pd.startVal;
+  vals.forEach((v, i) => {
+    const last = i === vals.length - 1;
+    if(!last && key(pd.times[i]) === key(pd.times[i+1])) return;
+    const to = last ? end : pd.times[i];
+    const moved = pd.flows.reduce((n, f) => n + (f[0] > from && f[0] <= to ? f[1] : 0), 0);
+    bars.push({label: fmtChartLabel(pd.times[i], long ? 'mon' : 'day'), gain: Math.round(v - prev - moved)});
+    from = to; prev = v;
+  });
+  return bars;
+}
 function fillChart(t, vals){
-  const pd = chartData[activePeriod];
+  const pd = chartData[activePeriod], mode = ui.graphType, has = vals.length > 0;
+  const split = mode === 'market' || mode === 'stack';
   const part = (k, live) => {
-    if(!ui.split || !vals.length) return [];
+    if(!split || !has) return [];
     const v = [...pd[k]];
     if(!pd.closed) v[v.length-1] = Math.round(live);
     return v;
   };
   const [total, crypto, idx] = chart.data.datasets;
-  total.data  = vals;
-  total.fill  = !ui.split;
+  const bars = mode === 'growth' && has ? growthBars(pd, vals) : null;
+  chart.data.labels = !has ? [] : bars ? bars.map(b => b.label) : [...pd.labels];
+  total.type  = bars ? 'bar' : 'line';
+  total.data  = bars ? bars.map(b => b.gain) : mode === 'stack' ? [] : vals;
+  total.fill  = mode === 'total';
+  total.maxBarThickness = 24;
+  total.borderRadius    = 4;
+  total.borderWidth     = bars ? 0 : 2;
+  total.backgroundColor = bars ? bars.map(b => b.gain >= 0 ? '#10b981' : '#ff4b6e') : total.areaFill;
   crypto.data = part('crypto', t.crypto.val);
   idx.data    = part('idx', t.idx.val);
-  document.getElementById('chartLegend').hidden = !(ui.split && vals.length);
+  crypto.fill = mode === 'stack' ? 'origin' : false;
+  idx.fill    = mode === 'stack' ? '-1' : false;
+  chart.options.scales.x.offset      = !!bars; // room for the first and last bar
+  chart.options.scales.y.stacked     = mode === 'stack';
+  chart.options.scales.y.beginAtZero = mode === 'stack' || mode === 'growth';
+  document.getElementById('chartLegend').hidden = !(split && has);
+  document.getElementById('legTotal').hidden    = mode === 'stack';
+  document.getElementById('chartTtl').textContent = mode !== 'growth' ? 'Investment Value'
+    : has && (pd.end || Date.now()) - pd.times[0] > 120 * 86400000 ? 'Gain per Month' : 'Gain per Day';
 }
 
 function switchPeriod(p){
@@ -2034,7 +2142,6 @@ function switchPeriod(p){
   const t  = portfolioTotals();
   const vals = periodValues(t);
 
-  chart.data.labels = vals.length ? [...pd.labels] : [];
   fillChart(t, vals);
   chart.update();
 
@@ -2053,7 +2160,7 @@ function switchPeriod(p){
 const nowLinePlugin = {
   id: 'nowLine',
   afterDatasetsDraw(ch) {
-    if(activePeriod !== 'today') return;
+    if(activePeriod !== 'today' || ui.graphType === 'growth') return;
     const meta = ch.getDatasetMeta(0);
     if(!meta || !meta.data || !meta.data.length) return;
     const lastPt = meta.data[meta.data.length - 1];
@@ -2143,6 +2250,7 @@ function tradeFlow(t){
   if(t.type === 'buy')      return t.qty * t.price * t.rate + t.fee;
   if(t.type === 'sell')     return -(t.qty * t.price * t.rate - t.fee);
   if(t.type === 'dividend') return -t.amount;
+  if(t.type !== 'adjust')   return 0; // split; a transfer is set by computePosition
   return t.costIDR; // adjustment: counted at cost, so it is not a gain by itself
 }
 
@@ -2172,11 +2280,19 @@ async function buildChartData(){
   switchPeriod(activePeriod);
 
   const at = t => t.date === '—' ? 0 : dayMs(t.date); // undated = held from the start
+  // Yahoo restates old prices after a split, so restate old quantities to match
+  const replay = trades => {
+    const {steps} = computePosition(trades);
+    let later = 1;
+    const qty = steps.map(s => [at(s), s.qty]);
+    for(let i = steps.length - 1; i >= 0; i--){ qty[i][1] *= later; later *= steps[i].ratio; }
+    return {steps: qty, flows: steps.map(s => [at(s), s.flow])};
+  };
   const holdings = traded.map(({a, type}) => ({sym: a.symbol, type, cost: a.avgBuy,
-    steps: computePosition(a.trades).steps.map(s => [at(s), s.qty])}));
+    ...replay(a.trades)}));
   const crypto = holdings.filter(h => h.type === 'crypto'), stocks = holdings.filter(h => h.type === 'idx');
   const trades = traded.flatMap(x => x.a.trades);
-  const flows  = trades.map(t => [at(t), tradeFlow(t)]).filter(f => f[0] > 0).sort((x, y) => x[0] - y[0]);
+  const flows  = holdings.flatMap(h => h.flows).filter(f => f[0] > 0).sort((x, y) => x[0] - y[0]);
   const undated = trades.filter(t => t.date === '—').length;
   const firstDay = undated || !flows.length ? null : flows[0][0];
 
@@ -2251,6 +2367,7 @@ async function buildChartData(){
       const shown = first < 0 ? [] : inside.slice(first); // skip the time before the first holding
       built[period] = {
         labels: shown.map(p => fmtChartLabel(p.open, c.lk)),
+        times:  shown.map(p => p.t),
         values: shown.map(p => Math.round(p.crypto + p.idx)),
         crypto: shown.map(p => Math.round(p.crypto)),
         idx:    shown.map(p => Math.round(p.idx)),
@@ -2286,7 +2403,8 @@ function initChart(){
         label,
         data: [],
         borderColor: color,
-        backgroundColor: i ? color : grad,
+        backgroundColor: i ? color + '55' : grad,
+        areaFill: grad,
         borderWidth: 2,
         pointRadius: (c) => (c.dataset.data.length > 30 ? 0 : 3),
         pointBackgroundColor: color,
@@ -2305,7 +2423,7 @@ function initChart(){
         tooltip:{
           backgroundColor:'#12162a', borderColor:'#1f2440', borderWidth:1,
           titleColor:'#7a88b0', bodyColor:'#dde3f4',
-          callbacks:{label: c => (ui.split ? c.dataset.label + ': ' : '') + 'IDR ' + c.raw.toLocaleString('en-US')}
+          callbacks:{label: c => (ui.graphType === 'market' || ui.graphType === 'stack' ? c.dataset.label + ': ' : '') + 'IDR ' + c.raw.toLocaleString('en-US')}
         }
       },
       scales:{
@@ -2454,7 +2572,7 @@ function cardHTML(title, sub, body){
 // Everything earned on an asset since the first trade, open or closed (IDR)
 function assetReturns(a, type){
   const v = valuePosition(a, type);
-  const total = v.gain + a.realized + a.income, base = a.costBase + a.soldCost;
+  const total = v.gain + a.realized + a.income, base = invested(a);
   return {a, type, v, total, pct: base > 0 ? total / base * 100 : null};
 }
 function tradedAssets(){ return byType((a, type) => a.trades.length ? assetReturns(a, type) : null).filter(Boolean); }
@@ -2586,7 +2704,7 @@ const REPORT_BODY = {
     const rows = tradedAssets().sort((x, y) => y.v.valIDR - x.v.valIDR);
     if(!rows.length) return emptyHTML('No trades yet.');
     const t = portfolioTotals();
-    const total = (label, t) => { const b = t.cost + t.soldCost, tot = t.gain + t.realized + t.income;
+    const total = (label, t) => { const b = invested(t), tot = t.gain + t.realized + t.income;
       return cells(label, `<span class="mono">${fInt(t.val)}</span>`, gainCell(t.capital), gainCell(t.fx), gainCell(t.income),
         gainCell(t.realized), gainCell(tot), pctCell(b > 0 ? tot / b * 100 : null)); };
     const body = [['crypto','Total Crypto'],['idx','Total IDX']].flatMap(([type, label]) => {
@@ -2595,7 +2713,7 @@ const REPORT_BODY = {
         gainCell(r.v.capital), gainCell(r.v.fx), gainCell(r.a.income), gainCell(r.a.realized), gainCell(r.total), pctCell(r.pct))}</tr>`),
         `<tr class="tot-row">${total(label, t[type])}</tr>`];
     });
-    return treemapHTML(rows) + `<div class="rep-note">Since your first trade, in IDR. Return is on the cost of everything held and sold.</div>` + tableHTML(
+    return treemapHTML(rows) + `<div class="rep-note">Since your first trade, in IDR. Return is on the cost of everything you bought.</div>` + tableHTML(
       ['Asset','Value','Capital','Currency','Dividends','Realized','Total','Return'], body, total('Grand Total', t));
   },
   allocation(){
@@ -2620,9 +2738,9 @@ const REPORT_BODY = {
     const all = byType((a, type) => a.trades.filter(t => t.type === 'dividend').map(t => ({...t, a, type}))).flat().sort(newestFirst);
     if(!all.length) return emptyHTML('No dividends recorded. Use + on any market, then choose Dividend.');
     const {list, chips} = yearFilter(all);
-    return chips + tableHTML(['Asset','Date','Notes','Amount (IDR)'],
-      list.map(d => `<tr>${cells(assetCell(d.a, d.type), d.date, d.notes ? esc(d.notes) : DASH, `<span class="mono">${fInt(d.amount)}</span>`)}</tr>`),
-      cells('Total', '', '', `<span class="mono">${fInt(sum(list, d => d.amount))}</span>`));
+    return chips + tableHTML(['Asset','Date','Notes','Gross (IDR)','Tax','Net (IDR)'],
+      list.map(d => `<tr>${cells(assetCell(d.a, d.type), d.date, d.notes ? esc(d.notes) : DASH, ...[d.amount + (d.tax || 0), d.tax || 0, d.amount].map(n => `<span class="mono">${fInt(n)}</span>`))}</tr>`),
+      cells('Total', '', '', ...[d => d.amount + (d.tax || 0), d => d.tax || 0, d => d.amount].map(f => `<span class="mono">${fInt(sum(list, f))}</span>`)));
   },
   cost(){
     const held = byType((a, type) => ({a, type, p: computePosition(a.trades)})).filter(h => h.a.trades.length);
@@ -2635,12 +2753,12 @@ const REPORT_BODY = {
     const costBy = (p, day) => p.steps.filter(s => s.date === '—' || s.date <= day).at(-1)?.cost || 0;
     const rows = held.map(h => {
       const open = costBy(h.p, `${year - 1}-12-31`), close = costBy(h.p, `${year}-12-31`);
-      const sold = sum(h.p.sales.filter(s => s.date.startsWith(year)), s => s.cost);
+      const sold = sum([...h.p.sales, ...h.p.outs].filter(s => s.date.startsWith(year)), s => s.cost);
       return {...h, open, close, sold, added: close - open + sold};
     }).filter(r => r.open || r.close || r.added || r.sold);
     const num = v => v > 0.5 ? `<span class="mono">${fInt(v)}</span>` : DASH;
     return `<div class="date-bar">${years.map(y => `<button class="ychip dchip${y === year ? ' active' : ''}" onclick="setReportYear('${y}')">${y}</button>`).join('')}</div>`
-      + (!rows.length ? emptyHTML('Nothing held in ' + year + '.') : tableHTML(['Asset','Cost on 1 Jan','Added','Cost of sold',year === now ? 'Cost now' : 'Cost on 31 Dec'],
+      + (!rows.length ? emptyHTML('Nothing held in ' + year + '.') : tableHTML(['Asset','Cost on 1 Jan','Added','Sold or transferred',year === now ? 'Cost now' : 'Cost on 31 Dec'],
         rows.map(r => `<tr>${cells(assetCell(r.a, r.type), num(r.open), num(r.added), num(r.sold), num(r.close))}</tr>`),
         cells('Total', ...['open','added','sold','close'].map(k => num(sum(rows, r => r[k]))))))
       + '<div class="rep-note">In IDR, at average cost including fees. This is what you paid, not market value.</div>';
@@ -2674,6 +2792,10 @@ function exportReport(){
 // One trade's display strings, shared by the detail panel and the trades report
 function tradeCells(t, type, symbol){
   const adj = t.type === 'adjust', div = t.type === 'dividend';
+  if(t.type === 'transfer' || t.type === 'split') return {
+    pill: `<span class="trade-pill adjust">${t.type === 'split' ? 'SPLIT' : 'TRANSFER'}</span>`,
+    qty: t.type === 'split' ? '×' + +t.ratio.toPrecision(8) : '-' + fQty(t.qty, symbol), price: '—', fee: '—', value: '—',
+  };
   return {
     pill:  `<span class="trade-pill ${t.type}">${adj ? 'ADJ' : div ? 'DIV' : t.type.toUpperCase()}</span>`,
     qty:   div ? '—' : (adj ? (t.qty < 0 ? '-' : '+') : '') + fQty(Math.abs(t.qty), symbol),
@@ -2702,7 +2824,7 @@ function toggleTheme(){
 // BACKUP: EXPORT / IMPORT / RESET
 // ════════════════════════════════════════
 const APP_ID = 'iqbal-capital-portfolio';
-const CSV_COLS = ['id','asset_type','symbol','date','side','qty','price','currency','usdt_idr_rate','fee_idr','delta_cost_usd','delta_cost_idr','amount_idr','notes'];
+const CSV_COLS = ['id','asset_type','symbol','date','side','qty','price','currency','usdt_idr_rate','fee_idr','delta_cost_usd','delta_cost_idr','amount_idr','tax_idr','split_ratio','notes'];
 
 function countTrades(st = S){ return [...st.crypto, ...st.idx].reduce((n, a) => n + a.trades.length, 0); }
 
@@ -2744,7 +2866,7 @@ function exportCSV(){
   ['crypto','idx'].forEach(type => S[type].forEach(a => sortTrades(a.trades).forEach(t => {
     rows.push([t.id, type, a.symbol, t.date === '—' ? '' : t.date, t.type, t.qty ?? '',
       t.price ?? '', type === 'crypto' ? 'USD' : 'IDR', type === 'crypto' ? t.rate ?? '' : '', t.fee || '',
-      t.costUSD ?? '', t.costIDR ?? '', t.amount ?? '', text(t.notes)]);
+      t.costUSD ?? '', t.costIDR ?? '', t.amount ?? '', t.tax || '', t.ratio ?? '', text(t.notes)]);
   })));
   download(`iqbal-capital-trades-${localDate()}.csv`,
     '\ufeff' + rows.map(r => r.map(v => cell(String(v))).join(',')).join('\r\n'), 'text/csv');
@@ -2860,7 +2982,8 @@ function readCSVTrades(text){
         qty: parseNum(get('qty'), delim), price: parseNum(get('price'), delim),
         rate: parseNum(get('usdt_idr_rate'), delim), fee: get('fee_idr') ? parseNum(get('fee_idr'), delim) : 0,
         costUSD: parseNum(get('delta_cost_usd'), delim), costIDR: parseNum(get('delta_cost_idr'), delim),
-        amount: parseNum(get('amount_idr'), delim),
+        amount: parseNum(get('amount_idr'), delim), tax: get('tax_idr') ? parseNum(get('tax_idr'), delim) : 0,
+        ratio: parseNum(get('split_ratio'), delim),
         notes: get('notes').replace(/^'(?=[=+\-@\t\r'])/, ''),
       }, type));
       added++;
@@ -2928,7 +3051,9 @@ function openAddModal(type){
   document.getElementById('mQty').value = '';
   document.getElementById('mPrice').value = '';
   document.getElementById('mAmount').value = '';
-  document.getElementById('mFee').value = '';
+  ['mFee','mTax','mNew'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('mOld').value = 1;
+  document.getElementById('mAnother').hidden = false;
   document.getElementById('mNotes').value = '';
   document.getElementById('mTotal').textContent = '—';
   srch.placeholder = type === 'idx'    ? 'Search IDX stock (e.g. BBCA, BMRI…)'
@@ -2943,11 +3068,13 @@ function closeAddModal(){
 
 function setTradeType(t){
   modalState.tradeType = t;
-  document.getElementById('mTradeBuy').className  = 'type-btn' + (t==='buy'  ? ' active' : '');
-  document.getElementById('mTradeSell').className = 'type-btn' + (t==='sell' ? ' active' : '');
-  document.getElementById('mTradeDividend').className = 'type-btn' + (t==='dividend' ? ' active' : '');
+  ['buy','sell','dividend','transfer','split'].forEach(k =>
+    document.getElementById('mTrade' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === t));
   document.getElementById('mAmountField').hidden = t !== 'dividend';
-  document.getElementById('mTradeFields').hidden = t === 'dividend';
+  document.getElementById('mRatioField').hidden  = t !== 'split';
+  document.getElementById('mTradeFields').hidden = t === 'dividend' || t === 'split';
+  document.getElementById('mPriceFields').hidden = document.getElementById('mTradeFields').hidden || t === 'transfer';
+  document.getElementById('mOutHint').hidden     = t !== 'transfer';
   updateModalTotal();
 }
 
@@ -3092,7 +3219,7 @@ function updateModalTotal(){
   else totalEl.textContent = `IDR ${fInt(total)}` + (rate > 0 ? `  ≈  ${fUSD(total / rate)} USDT` : '');
 }
 
-function saveAddTrade(){
+function saveAddTrade(another){
   const {assetType: type, tradeType, assetIdx, editTradeId} = modalState;
   const qty  = parseFloat(document.getElementById('mQty').value) || 0;
   let price  = parseFloat(document.getElementById('mPrice').value) || 0;
@@ -3103,11 +3230,16 @@ function saveAddTrade(){
   const isDiv  = tradeType === 'dividend';
   const fee    = parseFloat(document.getElementById('mFee').value) || 0;
   const amount = parseFloat(document.getElementById('mAmount').value) || 0;
-  if(!isDiv && fee < 0){ toast('Fees cannot be negative'); return; }
+  const tax    = parseFloat(document.getElementById('mTax').value) || 0;
+  const ratio  = parseFloat(document.getElementById('mNew').value) / parseFloat(document.getElementById('mOld').value);
+  const priced = tradeType === 'buy' || tradeType === 'sell', moved = priced || tradeType === 'transfer';
   if(isDiv && amount <= 0){ toast('Enter the dividend amount'); return; }
-  if(!isDiv && (qty <= 0 || price <= 0)){ toast('Enter valid quantity and price!'); return; }
-  if(!isDiv && !(rate > 0)){ toast('Enter the USDT/IDR rate for this trade'); return; }
-  if(!isDiv && type === 'idx' && !Number.isInteger(qty)){ toast('Stock quantity must be whole shares'); return; }
+  if(tradeType === 'split' && type !== 'idx'){ toast('Splits are for IDX stocks'); return; }
+  if(tradeType === 'split' && !(ratio > 0 && isFinite(ratio) && ratio !== 1)){ toast('Enter a valid split ratio'); return; }
+  if(priced && fee < 0){ toast('Fees cannot be negative'); return; }
+  if(moved && !(qty > 0 && (!priced || price > 0))){ toast(priced ? 'Enter valid quantity and price!' : 'Enter the quantity'); return; }
+  if(priced && !(rate > 0)){ toast('Enter the USDT/IDR rate for this trade'); return; }
+  if(moved && type === 'idx' && !Number.isInteger(qty)){ toast('Stock quantity must be whole shares'); return; }
   if(date > localDate() && date !== '—'){ toast('Trade date is in the future'); return; }
 
   // Convert IDR price to USDT for crypto
@@ -3116,7 +3248,7 @@ function saveAddTrade(){
   const asset = S[type][assetIdx];
   let trade;
   try{
-    trade = cleanTrade({id: editTradeId || newId(), date, type: tradeType, qty, price, rate, fee, amount,
+    trade = cleanTrade({id: editTradeId || newId(), date, type: tradeType, qty, price, rate, fee, amount, tax, ratio,
       notes: document.getElementById('mNotes').value.trim()}, type);
   }catch(e){ toast('Check the trade: ' + e.message); return; }
   const trades = editTradeId
@@ -3126,7 +3258,13 @@ function saveAddTrade(){
     toast(`Not enough ${asset.symbol} held on that date`); return;
   }
   closeAddModal();
-  commit(isDiv ? 'Dividend saved ✓' : `Trade ${tradeType === 'buy' ? 'Buy' : 'Sell'} saved ✓`);
+  commit({buy:'Trade Buy', sell:'Trade Sell', dividend:'Dividend', transfer:'Transfer', split:'Split'}[tradeType] + ' saved ✓');
+  if(another === true){ // same asset, type and date, ready for the next one
+    openAddModal();
+    selectAsset(type, assetIdx);
+    setTradeType(tradeType);
+    document.getElementById('mDate').value = date === '—' ? '' : date;
+  }
 }
 
 // ════════════════════════════════════════
@@ -3281,8 +3419,8 @@ function renderDetailTrades(){
     || '<tr><td colspan="8" class="trade-empty">No trades yet</td></tr>';
 
   document.getElementById('dDivBody').innerHTML = divs.map(tr =>
-    `<tr><td>${tr.date}</td><td>${tr.notes ? esc(tr.notes) : '—'}</td><td class="mono">${fInt(tr.amount)}</td>${actions(tr)}</tr>`).join('')
-    || '<tr><td colspan="4" class="trade-empty">No dividends yet</td></tr>';
+    `<tr><td>${tr.date}</td><td>${tr.notes ? esc(tr.notes) : '—'}</td><td class="mono">${fInt(tr.amount + (tr.tax || 0))}</td><td class="mono">${tr.tax ? fInt(tr.tax) : '—'}</td><td class="mono">${fInt(tr.amount)}</td>${actions(tr)}</tr>`).join('')
+    || '<tr><td colspan="6" class="trade-empty">No dividends yet</td></tr>';
 }
 
 // An adjustment that only added holdings equals a buy at its average cost
@@ -3303,11 +3441,16 @@ function editTrade(type, assetIdx, tradeId){
   openAddModal();
   modalState.editTradeId = tradeId; // before selectAsset: it locks the asset
   document.getElementById('mTitle').textContent = 'Edit Trade';
+  document.getElementById('mAnother').hidden = true;
   selectAsset(type, assetIdx);
   setTradeType(trade.type);
 
   document.getElementById('mDate').value  = trade.date === '—' ? '' : trade.date;
-  if(trade.type === 'dividend') document.getElementById('mAmount').value = trade.amount;
+  if(trade.type === 'dividend'){
+    document.getElementById('mAmount').value = trade.amount;
+    document.getElementById('mTax').value    = trade.tax || '';
+  } else if(trade.type === 'split') document.getElementById('mNew').value = trade.ratio;
+  else if(trade.type === 'transfer') document.getElementById('mQty').value = trade.qty;
   else {
     document.getElementById('mQty').value   = trade.qty;
     document.getElementById('mPrice').value = trade.price;
@@ -3339,7 +3482,7 @@ function openAddModalFromDetail(){
 function renderDetailStats(type, asset){
   const v    = valuePosition(asset, type);
   const base = asset.costBase;
-  const r    = assetReturns(asset, type), all = base + asset.soldCost;
+  const r    = assetReturns(asset, type), all = invested(asset);
   const pct  = (amt, b) => b > 0 ? amt / b * 100 : null;
   const stat = (lbl, amt, p) => `<div class="detail-stat"><div class="ds-lbl">${lbl}</div>
     <div class="ds-val ${p === null || Math.abs(amt) < 0.5 ? '' : amt > 0 ? 'pos' : 'neg'}">${p === null ? '—' : fPct(p)}</div>
@@ -3678,6 +3821,7 @@ document.getElementById('addModal').addEventListener('click', function(e){
 
 window.addEventListener('hashchange', applyRoute);
 document.querySelectorAll('[data-ui]').forEach(c => c.addEventListener('change', () => { ui[c.dataset.ui] = c.checked; applyUI(); }));
+document.getElementById('graphType').addEventListener('change', e => { ui.graphType = e.target.value; applyUI(); });
 document.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { ui.unit = b.dataset.unit; applyUI(); }));
 document.addEventListener('click', e => {
   const h = e.target.closest('[data-sort]');
