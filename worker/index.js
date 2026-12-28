@@ -1,0 +1,64 @@
+import page from '../index.html';
+import chart from '../lib/chart-4.4.1.umd.js';
+
+// Cloudflare Access asks for the owner's email before a request gets here and
+// then sets ctx.access. Who may sign in is set in the Cloudflare dashboard, not
+// in this public file. Without a sign-in nothing is served, so switching Access
+// off closes the site instead of opening it.
+const KEEP = 100;          // older versions of the trades that stay restorable
+const MAX_BYTES = 1000000;
+
+const HEADERS = {
+  'Cache-Control': 'private, no-cache',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+const send = (body, type, status = 200) => new Response(body, {status, headers: {...HEADERS, 'Content-Type': type}});
+const json = (data, status = 200) => new Response(JSON.stringify(data),
+  {status, headers: {...HEADERS, 'Cache-Control': 'no-store', 'Content-Type': 'application/json'}});
+
+export default {
+  async fetch(request, env, ctx) {
+    if (!ctx.access) return send('Sign-in is not set up for this site yet.', 'text/plain', 403);
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === '/api/portfolio') return await portfolio(request, env, url);
+    } catch (e) {
+      console.error(JSON.stringify({message: 'portfolio request failed', method: request.method, error: String(e)}));
+      return json({error: 'Server error'}, 500);
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') return send('Not allowed', 'text/plain', 405);
+    if (url.pathname === '/') return send(page, 'text/html; charset=utf-8');
+    if (url.pathname === '/lib/chart-4.4.1.umd.js') return send(chart, 'text/javascript; charset=utf-8');
+    return send('Not found', 'text/plain', 404);
+  },
+};
+
+const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
+
+async function portfolio(request, env, url) {
+  if (request.method === 'GET') {
+    const row = await latest(env);
+    return json({version: row?.version ?? 0, state: row ? JSON.parse(row.state) : null});
+  }
+  if (request.method !== 'PUT') return json({error: 'Not allowed'}, 405);
+  // Only this page may save, not another site the owner happens to have open
+  if (request.headers.get('Origin') !== url.origin) return json({error: 'Not allowed'}, 403);
+  if (!(Number(request.headers.get('Content-Length')) <= MAX_BYTES)) return json({error: 'Too large'}, 413);
+  let body;
+  try { body = await request.json(); } catch { return json({error: 'Not JSON'}, 400); }
+  const {base, state} = body ?? {};
+  const list = v => Array.isArray(v) && v.every(a => a && typeof a.symbol === 'string' && Array.isArray(a.trades));
+  if (!Number.isInteger(base) || base < 0 || state?.v !== 2 || !list(state.crypto) || !list(state.idx)) return json({error: 'Not a portfolio'}, 400);
+
+  // Saves only on top of the version the page last saw, in one statement, so two
+  // devices can never overwrite each other unnoticed.
+  const version = base + 1;
+  const done = await env.DB.prepare(
+    'INSERT INTO saves (version, saved_at, state) SELECT ?1, ?2, ?3 WHERE (SELECT COALESCE(MAX(version), 0) FROM saves) = ?4')
+    .bind(version, new Date().toISOString(), JSON.stringify(state), base).run();
+  if (!done.meta.changes) return json({error: 'Changed on another device'}, 409);
+  await env.DB.prepare('DELETE FROM saves WHERE version <= ?').bind(version - KEEP).run();
+  return json({version});
+}

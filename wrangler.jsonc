@@ -1,0 +1,15 @@
+{
+  // Cloudflare: one Worker serves the page and saves the trades in a database.
+  "name": "iqbal-capital",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  // The page and the chart library are bundled as text instead of using static
+  // assets: with static assets Cloudflare does not tell the Worker who signed in.
+  "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.umd.js"], "fallthrough": true }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "iqbal-capital", "database_id": "da4d9a51-6b34-42c9-89e3-f541001be476", "migrations_dir": "worker/migrations" }
+  ],
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}
