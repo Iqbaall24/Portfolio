@@ -609,6 +609,20 @@ tbody tr:hover{ background: var(--glass-row-hv); }
   :root:not([data-theme="dark"]) .e-input, :root:not([data-theme="dark"]) .e-sm{ background: rgba(255,255,255,.6); }
 }
 
+/* ── VIEW OPTIONS ── */
+.opt-bar{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:18px;padding:10px 14px;font-size:12px;
+  color:var(--fg2);background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);}
+.opt-bar label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+.opt-bar input{accent-color:var(--accent);width:15px;height:15px;}
+th[data-sort]{cursor:pointer;user-select:none;} th[data-sort]:hover{color:var(--fg);}
+th[aria-sort="ascending"]::after{content:' ▲';} th[aria-sort="descending"]::after{content:' ▼';}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--fg2);}
+.legend i{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle;}
+.grand{display:flex;align-items:center;gap:24px;margin-bottom:12px;padding:12px 14px;background:var(--bg-card);
+  border:1px solid var(--border2);border-radius:var(--r);font-weight:700;}
+.grand strong{flex:1;}
+@media(max-width:480px){ .opt-bar .spacer{display:none;} .opt-bar .btn-primary{margin-left:auto;} }
+
 /* ── ANALYTICS & REPORTS ── */
 body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange, #editBtn){ display:none; }
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
@@ -710,6 +724,19 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
   </div>
 
   <div id="view-investments">
+  <!-- VIEW OPTIONS -->
+  <div class="opt-bar">
+    <label><input type="checkbox" data-ui="closed"> Show closed positions</label>
+    <label><input type="checkbox" data-ui="graph"> Show graph</label>
+    <label><input type="checkbox" data-ui="split"> Split graph by market</label>
+    <div class="spacer"></div>
+    <div class="curr-toggle" title="Show the Return column as">
+      <button class="curr-btn" data-unit="pct">%</button>
+      <button class="curr-btn" data-unit="idr">IDR</button>
+    </div>
+    <button class="btn btn-primary" onclick="openAddModal()">+ Add investment</button>
+  </div>
+
   <!-- PORTFOLIO BANNER -->
   <div class="pf-banner">
     <div class="pf-left">
@@ -743,6 +770,11 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
       <div class="m-val" id="mCap">—</div>
       <div class="m-sub" id="mCapAmt">—</div>
     </div>
+    <div class="metric" title="Dividends received, as % of the cost of everything held and sold">
+      <div class="m-lbl">Dividends</div>
+      <div class="m-val" id="mDiv">—</div>
+      <div class="m-sub" id="mDivAmt">—</div>
+    </div>
     <div class="metric" title="Gain from USDT/IDR moves since purchase on crypto you still hold, as % of cost">
       <div class="m-lbl">Currency Gain</div>
       <div class="m-val" id="mCur">—</div>
@@ -753,11 +785,6 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
       <div class="m-val" id="mReal">—</div>
       <div class="m-sub" id="mRealAmt">—</div>
     </div>
-    <div class="metric" title="Dividends received, as % of the cost of everything held and sold">
-      <div class="m-lbl">Dividends</div>
-      <div class="m-val" id="mDiv">—</div>
-      <div class="m-sub" id="mDivAmt">—</div>
-    </div>
     <div class="metric" title="Capital + currency + realized + dividends, as % of the cost of everything held and sold">
       <div class="m-lbl">Total Return</div>
       <div class="m-val" id="mTot">—</div>
@@ -766,7 +793,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
   </div>
 
   <!-- CHART -->
-  <div class="chart-card">
+  <div class="chart-card" id="chartCard">
     <div class="chart-hdr">
       <div class="chart-ttl">Investment Value</div>
       <div class="chart-meta">
@@ -778,6 +805,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
       <canvas id="pfChart"></canvas>
       <div class="chart-msg" id="chartMsg">Loading chart…</div>
     </div>
+    <div class="legend" id="chartLegend" hidden><span><i style="background:#10b981"></i>Total</span><span><i style="background:#e07b00"></i>Crypto</span><span><i style="background:#3b82f6"></i>IDX</span></div>
     <div class="chart-clock-bar">
       <span class="chart-clock"><span id="witClock">—:—:—</span><span class="tz-lbl">UTC</span></span>
     </div>
@@ -806,14 +834,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
     <div class="tbl-wrap">
       <table>
         <thead><tr>
-          <th>Asset</th>
-          <th>Avg Buy</th>
-          <th>Price (USDT)</th>
-          <th>24h</th>
-          <th>Mkt Cap</th>
-          <th>Qty</th>
-          <th>Value (USDT)</th>
-          <th>Return</th>
+          <th data-sort="crypto:name" tabindex="0" role="button">Asset</th><th data-sort="crypto:avg" tabindex="0" role="button">Avg Buy</th><th data-sort="crypto:price" tabindex="0" role="button">Price (USDT)</th><th data-sort="crypto:day" tabindex="0" role="button">24h</th><th data-sort="crypto:cap" tabindex="0" role="button">Mkt Cap</th><th data-sort="crypto:qty" tabindex="0" role="button">Qty</th><th data-sort="crypto:val" tabindex="0" role="button">Value (USDT)</th><th data-sort="crypto:ret" tabindex="0" role="button">Return</th>
         </tr></thead>
         <tbody id="cBody"></tbody>
         <tfoot id="cFoot"></tfoot>
@@ -833,7 +854,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
     <div class="tbl-wrap">
       <table>
         <thead><tr>
-          <th>Asset</th><th>Avg Buy</th><th>Price (IDR)</th><th>1D</th><th>Qty</th><th>Value (USDT)</th><th>Return</th>
+          <th data-sort="idx:name" tabindex="0" role="button">Asset</th><th data-sort="idx:avg" tabindex="0" role="button">Avg Buy</th><th data-sort="idx:price" tabindex="0" role="button">Price (IDR)</th><th data-sort="idx:day" tabindex="0" role="button">1D</th><th data-sort="idx:qty" tabindex="0" role="button">Qty</th><th data-sort="idx:val" tabindex="0" role="button">Value (USDT)</th><th data-sort="idx:ret" tabindex="0" role="button">Return</th>
         </tr></thead>
         <tbody id="iBody"></tbody>
         <tfoot id="iFoot"></tfoot>
@@ -841,6 +862,9 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
     </div>
   </div>
 
+  <!-- GRAND TOTAL -->
+  <div class="grand" id="grandTotal"></div>
+  <div class="rep-note">Return is unrealized: current value against the cost of what you still hold, at the USDT/IDR rate on each trade date. Dividends and sells are in Total Return above.</div>
   </div><!-- /view-investments -->
   <div id="view-analytics" hidden></div>
   <div id="view-reports" hidden></div>
@@ -1044,7 +1068,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v5.1
+// IQBAL CAPITAL PORTFOLIO TRACKER v5.2
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1304,6 +1328,59 @@ let livePriceChanges = {}; // % change since 00:00 UTC per symbol
 let logoStatus = {};       // url -> 'ok'|'fail' (prevents logo flicker across re-renders)
 let dayOpen = {};          // crypto 24h baseline: 00:00 UTC open price per symbol
 let chartData = {};        // period -> {labels, values, range, sub, closed}
+
+// Display options, remembered per browser
+const SKU = 'iqbal_pf_ui';
+const ui = {closed: true, graph: true, split: false, unit: 'pct', sort: {crypto: null, idx: null}};
+try{
+  const u = JSON.parse(localStorage.getItem(SKU)) || {};
+  ['closed','graph','split'].forEach(k => { if(typeof u[k] === 'boolean') ui[k] = u[k]; });
+  if(u.unit === 'idr') ui.unit = 'idr';
+}catch(e){}
+function applyUI(){
+  try{ localStorage.setItem(SKU, JSON.stringify({closed: ui.closed, graph: ui.graph, split: ui.split, unit: ui.unit})); }catch(e){}
+  document.querySelectorAll('[data-ui]').forEach(c => { c.checked = ui[c.dataset.ui]; });
+  document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === ui.unit));
+  document.getElementById('chartCard').hidden = !ui.graph;
+  if(chart && ui.graph) chart.resize(); // it cannot measure itself while hidden
+  switchPeriod(activePeriod);
+  renderTables();
+}
+
+// Rows of one market in display order, without closed positions if hidden.
+// Edit mode always lists everything, because any row can be edited.
+function sortKey(a, type, k){
+  if(k === 'name')  return a.symbol;
+  if(k === 'avg')   return type === 'crypto' ? a.avgBuyUSDT : a.avgBuy;
+  if(k === 'price') return assetPrice(a, type);
+  if(k === 'day')   return type === 'crypto' ? (a.symbol === 'USDT' ? 0 : livePriceChanges[a.symbol]) : idxChanges[a.symbol]?.pct;
+  if(k === 'cap')   return cryptoMarketCaps[a.symbol];
+  if(k === 'qty')   return a.qty;
+  const v = valuePosition(a, type);
+  return k === 'val' ? v.valIDR : ui.unit === 'idr' ? (v.retPct === null ? null : v.gain) : v.retPct;
+}
+function sortedRows(type){
+  const rows = S[type].map((a, i) => ({a, i})).filter(r => editMode || ui.closed || r.a.qty > 0);
+  const s = ui.sort[type];
+  if(!s) return rows.sort((x, y) => type === 'crypto'
+    ? (cryptoMarketCaps[y.a.symbol] || 0) - (cryptoMarketCaps[x.a.symbol] || 0)
+    : (y.a.qty > 0) - (x.a.qty > 0));
+  return rows.sort((x, y) => {
+    const p = sortKey(x.a, type, s.k), q = sortKey(y.a, type, s.k);
+    if(p == null || q == null) return (p == null) - (q == null); // unknown values last
+    return (typeof p === 'string' ? p.localeCompare(q) : p - q) * s.d;
+  });
+}
+function toggleSort(type, k){
+  if(editMode) return; // re-sorting would redraw the inputs being typed in
+  const s = ui.sort[type], first = k === 'name' ? 1 : -1;
+  ui.sort[type] = !s || s.k !== k ? {k, d: first} : s.d === first ? {k, d: -first} : null; // third click: default order
+  renderTables();
+}
+function returnPill(pct, gain){
+  if(pct === null) return '<span style="color:var(--fg3);">—</span>';
+  return `<span class="rpill ${gain >= 0 ? 'pos' : 'neg'}">${ui.unit === 'idr' ? fSigned(Math.round(gain)).replace('.00','') : fPct(pct)}</span>`;
+}
 
 // Modal state
 let modalState = {
@@ -1643,7 +1720,7 @@ function recalc(){
 
   if(chart){
     const vals = periodValues(t);
-    chart.data.datasets[0].data = vals;
+    fillChart(t, vals);
     chart.update('none');
     updateChartPct(vals, t);
   }
@@ -1717,13 +1794,8 @@ function renderTables(force){
     </div>`;
   }
 
-  // CRYPTO TABLE — sorted by market cap descending
-  const cryptoWithIdx = S.crypto.map((a, i) => ({a, i}));
-  cryptoWithIdx.sort((x, y) => {
-    const mcX = cryptoMarketCaps[x.a.symbol] || 0;
-    const mcY = cryptoMarketCaps[y.a.symbol] || 0;
-    return mcY - mcX;
-  });
+  // CRYPTO TABLE
+  const cryptoWithIdx = sortedRows('crypto');
 
   let ch = '';
 
@@ -1736,7 +1808,6 @@ function renderTables(force){
     const avgBuyUSDT = a.avgBuyUSDT;
     const mktCap    = cryptoMarketCaps[a.symbol] || 0;
     const retPct    = v.retPct;
-    const rc        = retPct >= 0 ? 'pos' : 'neg';
 
     // 24h change pill
     const chgPct = a.symbol === 'USDT' ? 0 : (livePriceChanges[a.symbol] !== undefined ? livePriceChanges[a.symbol] : null);
@@ -1781,23 +1852,22 @@ function renderTables(force){
         <td>${fMktCap(mktCap)}</td>
         <td class="mono">${a.qty ? fQty(a.qty, a.symbol) : '<span class="closed">CLOSED</span>'}</td>
         <td>${valDisplay}</td>
-        <td>${retPct !== null ? `<span class="rpill ${rc}">${fPct(retPct)}</span>` : '<span style="color:var(--fg3);">—</span>'}</td>
+        <td>${returnPill(retPct, v.gain)}</td>
       </tr>`;
     }
   });
-  document.getElementById('cBody').innerHTML = ch;
+  document.getElementById('cBody').innerHTML = ch || '<tr><td colspan="8" class="trade-empty">No open positions</td></tr>';
 
   // Crypto total footer: return on total cost, not an average of percentages
   const cryptoTot = groupTotals('crypto');
   document.getElementById('cFoot').innerHTML = `<tr class="tot-row">
     <td colspan="6" style="font-weight:700;">Total Crypto</td>
     <td><div class="td-avg"><div class="mono">${fUSD(cryptoTot.val / usdtIDR)}</div><div class="sub">IDR ${fInt(cryptoTot.val)}</div></div></td>
-    <td>${cryptoTot.retPct === null ? '<span style="color:var(--fg3);">—</span>' : `<span class="rpill ${cryptoTot.retPct >= 0 ? 'pos' : 'neg'}">${fPct(cryptoTot.retPct)}</span>`}</td>
+    <td>${returnPill(cryptoTot.retPct, cryptoTot.gain)}</td>
   </tr>`;
 
-  // IDX TABLE — holdings first
-  const idxWithIdx = S.idx.map((a, i) => ({a, i}));
-  idxWithIdx.sort((x, y) => (y.a.qty > 0) - (x.a.qty > 0));
+  // IDX TABLE
+  const idxWithIdx = sortedRows('idx');
 
   let ih = '';
 
@@ -1807,7 +1877,6 @@ function renderTables(force){
     const valIDR    = v.valIDR;
     const valUSDT   = valIDR / usdtIDR;
     const retPct    = v.retPct;
-    const rc        = retPct >= 0 ? 'pos' : 'neg';
     const closedTag = `<span class="closed">${a.index ? 'INDEX' : 'CLOSED'}</span>`;
 
     // 24h change pill
@@ -1853,25 +1922,36 @@ function renderTables(force){
         <td>${chgPill}</td>
         <td>${a.qty > 0 ? '<span class="mono">'+a.qty.toLocaleString('en-US')+'</span>' : closedTag}</td>
         <td>${valDisplay}</td>
-        <td>${retPct !== null ? `<span class="rpill ${rc}">${fPct(retPct)}</span>` : '<span style="color:var(--fg3);">—</span>'}</td>
+        <td>${returnPill(retPct, v.gain)}</td>
       </tr>`;
     }
   });
-  document.getElementById('iBody').innerHTML = ih;
+  document.getElementById('iBody').innerHTML = ih || '<tr><td colspan="7" class="trade-empty">No open positions</td></tr>';
 
   // IDX total footer: return on total cost, not an average of percentages
   const idxTot = groupTotals('idx');
   document.getElementById('iFoot').innerHTML = `<tr class="tot-row">
     <td colspan="5" style="font-weight:700;">Total IDX</td>
     <td><div class="td-avg"><div class="mono">${fUSD(idxTot.val / usdtIDR)}</div><div class="sub">IDR ${fInt(idxTot.val)}</div></div></td>
-    <td>${idxTot.retPct === null ? '<span style="color:var(--fg3);">—</span>' : `<span class="rpill ${idxTot.retPct >= 0 ? 'pos' : 'neg'}">${fPct(idxTot.retPct)}</span>`}</td>
+    <td>${returnPill(idxTot.retPct, idxTot.gain)}</td>
   </tr>`;
+
+  // Grand total across both markets
+  const all = portfolioTotals();
+  document.getElementById('grandTotal').innerHTML = `<strong>Grand Total</strong>
+    <div class="td-avg"><div class="mono">${fUSD(all.val / usdtIDR)}</div><div class="sub">IDR ${fInt(all.val)}</div></div>
+    ${returnPill(all.cost > 0 ? all.gain / all.cost * 100 : null, all.gain)}`;
+
+  document.querySelectorAll('[data-sort]').forEach(h => {
+    const [type, k] = h.dataset.sort.split(':'), on = ui.sort[type]?.k === k;
+    h.ariaSort = on ? (ui.sort[type].d > 0 ? 'ascending' : 'descending') : 'none';
+  });
 
   // Update badges
   const cBadge = document.getElementById('cryptoBadge');
   const iBadge = document.getElementById('idxBadge');
-  if(cBadge) cBadge.textContent = S.crypto.length;
-  if(iBadge) iBadge.textContent = S.idx.length;
+  if(cBadge) cBadge.textContent = cryptoWithIdx.length;
+  if(iBadge) iBadge.textContent = idxWithIdx.length;
 }
 
 // ─── SWITCH PERIOD ───
@@ -1885,6 +1965,23 @@ function periodValues(t){
   return vals;
 }
 
+// Total alone, or total + crypto + IDX when split
+function fillChart(t, vals){
+  const pd = chartData[activePeriod];
+  const part = (k, live) => {
+    if(!ui.split || !vals.length) return [];
+    const v = [...pd[k]];
+    if(!pd.closed) v[v.length-1] = Math.round(live);
+    return v;
+  };
+  const [total, crypto, idx] = chart.data.datasets;
+  total.data  = vals;
+  total.fill  = !ui.split;
+  crypto.data = part('crypto', t.crypto.val);
+  idx.data    = part('idx', t.idx.val);
+  document.getElementById('chartLegend').hidden = !(ui.split && vals.length);
+}
+
 function switchPeriod(p){
   activePeriod = p;
   if(!chart) return;
@@ -1893,7 +1990,7 @@ function switchPeriod(p){
   const vals = periodValues(t);
 
   chart.data.labels = vals.length ? [...pd.labels] : [];
-  chart.data.datasets[0].data = vals;
+  fillChart(t, vals);
   chart.update();
 
   const msg = document.getElementById('chartMsg');
@@ -2038,7 +2135,7 @@ async function buildChartData(){
         const kl = a.sym === 'BTC' ? grid : await get(a.sym);
         return {qty: a.qty, first: parseFloat(kl[0][4]), at: new Map(kl.map(k => [k[0], parseFloat(k[4])]))};
       }));
-      const labels = [], values = [];
+      const labels = [], values = [], cryptoVals = [], idxVals = [];
       grid.forEach(k => {
         let usdt = usdtQty;
         series.forEach(s => {
@@ -2048,10 +2145,12 @@ async function buildChartData(){
         const idr = stocks.reduce((sum, s) => sum + s.qty * stockAt(s, k[6]), 0);
         labels.push(fmtChartLabel(k[0], c.lk));
         values.push(Math.round(usdt * rate + idr));
+        cryptoVals.push(Math.round(usdt * rate));
+        idxVals.push(Math.round(idr));
       });
       const rangeEnd = c.closed ? c.endTime : Date.now();
       built[period] = {
-        labels, values, closed: !!c.closed,
+        labels, values, crypto: cryptoVals, idx: idxVals, closed: !!c.closed,
         range: fmtChartRange(grid[0][0], rangeEnd),
         sub: c.sub + ' · IDR · current holdings' + (flatIDX ? ' · IDX history unavailable' : ''),
       };
@@ -2080,18 +2179,19 @@ function initChart(){
     type: 'line',
     data: {
       labels: [],
-      datasets:[{
+      datasets: [['Total','#10b981'],['Crypto','#e07b00'],['IDX','#3b82f6']].map(([label, color], i) => ({
+        label,
         data: [],
-        borderColor: '#10d991',
-        backgroundColor: grad,
+        borderColor: color,
+        backgroundColor: i ? color : grad,
         borderWidth: 2,
         pointRadius: (c) => (c.dataset.data.length > 30 ? 0 : 3),
-        pointBackgroundColor: '#10d991',
+        pointBackgroundColor: color,
         pointBorderColor: 'transparent',
         pointHoverRadius: 5,
         tension: 0.3,
-        fill: true,
-      }]
+        fill: !i,
+      }))
     },
     plugins: [nowLinePlugin],
     options:{
@@ -2102,7 +2202,7 @@ function initChart(){
         tooltip:{
           backgroundColor:'#12162a', borderColor:'#1f2440', borderWidth:1,
           titleColor:'#7a88b0', bodyColor:'#dde3f4',
-          callbacks:{label: c => 'IDR ' + c.raw.toLocaleString('en-US')}
+          callbacks:{label: c => (ui.split ? c.dataset.label + ': ' : '') + 'IDR ' + c.raw.toLocaleString('en-US')}
         }
       },
       scales:{
@@ -3306,6 +3406,12 @@ document.getElementById('addModal').addEventListener('click', function(e){
 });
 
 window.addEventListener('hashchange', applyRoute);
+document.querySelectorAll('[data-ui]').forEach(c => c.addEventListener('change', () => { ui[c.dataset.ui] = c.checked; applyUI(); }));
+document.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => { ui.unit = b.dataset.unit; applyUI(); }));
+document.querySelectorAll('[data-sort]').forEach(h => {
+  h.addEventListener('click', () => toggleSort(...h.dataset.sort.split(':')));
+  h.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); h.click(); } });
+});
 document.getElementById('dataBtn').addEventListener('click', openDataModal);
 document.getElementById('importInput').addEventListener('change', function(){ importFile(this); });
 document.getElementById('dataModal').addEventListener('click', function(e){
@@ -3360,6 +3466,7 @@ function initClock(){
   // Tables, trades and backup must keep working if the chart library is blocked
   try{ initChart(); }catch(e){ document.getElementById('chartMsg').textContent = 'Chart library failed to load'; }
   recalc();
+  applyUI();
   applyRoute();
   initClock();
 
