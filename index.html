@@ -654,6 +654,8 @@ body.detail-open{overflow:hidden;}
 .price-input-row > span{align-self:center;font-size:12px;color:var(--fg2);white-space:nowrap;}
 #mOld,#mNew{flex:1;min-width:0;}
 
+.ai-item-sub{font-size:11px;color:var(--fg2);margin-top:2px;}
+
 /* ── VIEW OPTIONS ── */
 .rep-export{float:right;}
 .custom-range{display:inline-flex;align-items:center;gap:6px;color:var(--fg2);} .custom-range .e-sm{width:auto;}
@@ -946,7 +948,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v6.4</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1188,7 +1190,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.3
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.4
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1868,7 +1870,7 @@ function fQty(v,sym){
   if(!v||v===0) return '—';
   if(sym==='BTC'||sym==='ETH') return v.toFixed(8);
   if(sym==='SOL'||sym==='XRP') return v.toFixed(4);
-  return v.toLocaleString('en-US');
+  return v.toLocaleString('en-US', {maximumFractionDigits: 8});
 }
 function fUSD(v){
   if(v >= 100000) return '$'+Math.round(v).toLocaleString('en-US');
@@ -2010,7 +2012,7 @@ function holdingCell(k, a, type, i, v){
     case 'cap': return fMktCap(cryptoMarketCaps[a.symbol]);
     case 'qty':
       if(editMode && !a.index) return input('qty', a.qty, 'any');
-      return held ? `<span class="mono">${fQty(a.qty, a.symbol)}</span>` : `<span class="closed">${a.index ? 'INDEX' : 'CLOSED'}</span>`;
+      return held ? `<span class="mono">${fQty(a.qty, a.symbol)}</span>` : `<span class="closed">${a.index ? 'INDEX' : a.trades.length ? 'CLOSED' : 'NO TRADES'}</span>`;
     case 'val':     return held ? duoCell(v.valIDR / usdtIDR, v.valIDR) : DASH;
     case 'cost':    return held ? `<span class="mono">${fInt(a.costBase)}</span>` : DASH;
     case 'capital': return gainCell(v.capital);
@@ -2228,10 +2230,13 @@ const idxHist = {}; // SYM -> {at, bars}
 async function idxHistory(sym){
   const c = idxHist[sym];
   if(c && Date.now() - c.at < 3600000) return c.bars;
-  try{
-    const {bars} = await yahooDaily(sym, 'range=10y');
-    if(bars.length) idxHist[sym] = {at: Date.now(), bars};
-  }catch(e){}
+  // Newly listed stocks may have no 10-year range, so ask again by date
+  for(const query of ['range=10y', `period1=${Math.floor(Date.now()/1000) - 2*365*86400}&period2=${Math.floor(Date.now()/1000)}`]){
+    try{
+      const {bars} = await yahooDaily(sym, query);
+      if(bars.length){ idxHist[sym] = {at: Date.now(), bars}; break; }
+    }catch(e){}
+  }
   return idxHist[sym] ? idxHist[sym].bars : [];
 }
 
@@ -2285,8 +2290,14 @@ async function buildChartData(){
     const {steps} = computePosition(trades);
     let later = 1;
     const qty = steps.map(s => [at(s), s.qty]);
-    for(let i = steps.length - 1; i >= 0; i--){ qty[i][1] *= later; later *= steps[i].ratio; }
-    return {steps: qty, flows: steps.map(s => [at(s), s.flow])};
+    const marks = []; // prices you traded at, used when there is no price history
+    const sorted = sortTrades(trades);
+    for(let i = steps.length - 1; i >= 0; i--){
+      qty[i][1] *= later;
+      if(sorted[i].price > 0) marks.unshift([at(sorted[i]), sorted[i].price / later]);
+      later *= steps[i].ratio;
+    }
+    return {steps: qty, marks, flows: steps.map(s => [at(s), s.flow])};
   };
   const holdings = traded.map(({a, type}) => ({sym: a.symbol, type, cost: a.avgBuy,
     ...replay(a.trades)}));
@@ -2303,7 +2314,7 @@ async function buildChartData(){
   const fxScale = fxBars.length ? usdtIDR / fxBars[fxBars.length-1][1] : 1;
   const rateAt  = t => fxBars.length ? (stepAt(fxBars, t) ?? fxBars[0][1]) * fxScale : usdtIDR;
   // Stock price at t: the last session that had closed by then (09:00 UTC)
-  const stockAt = (s, t) => !s.bars.length ? idxPrices[s.sym] || s.cost
+  const stockAt = (s, t) => !s.bars.length ? stepAt(s.marks, t) ?? s.marks[0]?.[1] ?? idxPrices[s.sym] ?? s.cost
     : stepAt(s.bars, t - 7*3600000) ?? s.bars[0][1];
 
   const now = new Date(), DAY = 86400000;
@@ -2373,7 +2384,7 @@ async function buildChartData(){
         idx:    shown.map(p => Math.round(p.idx)),
         closed: !!c.closed, flows, start: base.t, startVal: base.crypto + base.idx, end: c.closed ? c.endTime : null,
         range: fmtChartRange(shown.length ? Math.max(shown[0].open, c.from) : c.from, c.closed ? c.endTime : Date.now()),
-        sub: c.sub + ' · IDR' + (flatIDX ? ' · IDX history unavailable' : '') + (fxBars.length ? '' : ' · at today\'s USDT/IDR'),
+        sub: c.sub + ' · IDR' + (flatIDX ? ' · some IDX prices from your trades' : '') + (fxBars.length ? '' : ' · at today\'s USDT/IDR'),
       };
     }catch(e){ /* this period shows "Chart data unavailable" */ }
   }));
@@ -2771,7 +2782,7 @@ const REPORT_BODY = {
       list.map(t => { const c = tradeCells(t, t.kind, t.a.symbol);
         return `<tr class="row-click" onclick="openDetail('${t.kind}',${t.i})">${cells(assetCell(t.a, t.kind), t.date, c.pill,
           `<span class="mono">${c.qty}</span>`, `<span class="mono">${c.price}</span>`, `<span class="mono">${c.fee}</span>`, `<span class="mono">${c.value}</span>`)}</tr>`; }))
-      + '<div class="rep-note">Tap a row to edit it. Export the full list from Backup → Trades (CSV).</div>';
+      + '<div class="rep-note">Value includes fees: added on a buy, taken off on a sell. Tap a row to edit it. Export the full list from Backup → Trades (CSV).</div>';
   },
 };
 function reportHTML(){ return `<a class="flink rep-back" href="#reports">← All reports</a>
@@ -2800,7 +2811,7 @@ function tradeCells(t, type, symbol){
     pill:  `<span class="trade-pill ${t.type}">${adj ? 'ADJ' : div ? 'DIV' : t.type.toUpperCase()}</span>`,
     qty:   div ? '—' : (adj ? (t.qty < 0 ? '-' : '+') : '') + fQty(Math.abs(t.qty), symbol),
     price: adj || div ? '—' : type === 'crypto' ? fUSD(t.price) : 'IDR '+fInt(t.price),
-    value: adj ? fSigned(t.costIDR) : 'Rp '+fInt(div ? t.amount : t.qty * t.price * t.rate),
+    value: adj ? fSigned(t.costIDR) : 'Rp '+fInt(Math.abs(tradeFlow(t))),
     fee:   t.fee ? fInt(t.fee) : '—',
   };
 }
@@ -3682,6 +3693,7 @@ async function fetchAnalysis(type, asset, seq){
         <div class="ai-item">
           <div class="ai-item-lbl">MACD</div>
           <div class="ai-item-val ${macdCls}">${macdFmt(macd)}</div>
+          <div class="ai-item-sub">${macd == null ? '' : macd > macdSig ? 'Above signal line' : 'Below signal line'}</div>
         </div>
         <div class="ai-item">
           <div class="ai-item-lbl">EMA 20</div>
