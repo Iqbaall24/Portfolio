@@ -927,7 +927,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
   <!-- GRAND TOTAL -->
   <div class="grand" id="grandTotal"></div>
-  <div class="rep-note">Return is unrealized: current value against the cost of what you still hold, at the USDT/IDR rate on each trade date. Dividends and sells are in Total Return above.</div>
+  <div class="rep-note">Return counts everything since your first trade: price, currency, sells and dividends, against the cost of all you have bought, at the USDT/IDR rate on each trade date. The Grand Total equals Total Return above.</div>
   </div><!-- /view-investments -->
   <div id="view-analytics" hidden></div>
   <div id="view-reports" hidden></div>
@@ -1162,7 +1162,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.1
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.2
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1457,9 +1457,23 @@ function sortKey(a, type, k){
   if(k === 'qty')   return a.qty;
   if(k === 'cost')  return a.costBase;
   if(k === 'income') return a.income;
+  if(k === 'ret'){
+    const r = tableReturn(a, type);
+    return r.pct === null ? null : ui.unit === 'idr' ? r.total : r.pct;
+  }
   const v = valuePosition(a, type);
   if(k === 'capital' || k === 'fx') return v[k];
-  return k === 'val' ? v.valIDR : ui.unit === 'idr' ? (v.retPct === null ? null : v.gain) : v.retPct;
+  return v.valIDR;
+}
+// Return column: everything earned since the first trade, including sells and
+// dividends, so closed positions show their result too. Unknown without a price.
+function tableReturn(a, type){
+  const r = assetReturns(a, type);
+  return {total: r.total, pct: a.qty > 0 && !r.v.priced ? null : r.pct};
+}
+function totalReturn(t){
+  const total = t.gain + t.realized + t.income, base = t.cost + t.soldCost;
+  return {total, pct: base > 0 ? total / base * 100 : null};
 }
 let invQuery = '';
 function matchesSearch(a){ return !invQuery || (a.symbol + ' ' + a.name).toLowerCase().includes(invQuery); }
@@ -1940,7 +1954,7 @@ function holdingCell(k, a, type, i, v){
     case 'capital': return gainCell(v.capital);
     case 'fx':      return gainCell(v.fx);
     case 'income':  return gainCell(a.income);
-    case 'ret':     return returnPill(v.retPct, v.gain);
+    case 'ret':     { const r = tableReturn(a, type); return returnPill(r.pct, r.total); }
   }
 }
 
@@ -1962,7 +1976,7 @@ function renderMarket(type, label, bodyId){
   // Return is on total cost, not an average of percentages
   const foot = {val: () => duoCell(tot.val / usdtIDR, tot.val), cost: () => `<span class="mono">${fInt(tot.cost)}</span>`,
     capital: () => gainCell(tot.capital), fx: () => gainCell(tot.fx), income: () => gainCell(tot.income),
-    ret: () => returnPill(tot.retPct, tot.gain)};
+    ret: () => { const r = totalReturn(tot); return returnPill(r.pct, r.total); }};
   // Totals cover the whole market, so hide them while a search filters the rows
   document.getElementById(bodyId+'Foot').innerHTML = invQuery && !editMode ? '' : `<tr class="tot-row"><td>Total ${label}</td>${
     cols.map(c => `<td>${foot[c.k] ? foot[c.k]() : ''}</td>`).join('')}</tr>`;
@@ -1979,10 +1993,10 @@ function renderTables(force){
   document.getElementById('invSub').textContent = [hidden ? `${hidden} hidden column${hidden > 1 ? 's' : ''}` : 'All columns',
     'Grouped by market', ui.closed ? 'Open and closed positions' : 'Open positions'].join(' · ');
 
-  const all = portfolioTotals();
+  const all = portfolioTotals(), allRet = totalReturn(all);
   document.getElementById('grandTotal').innerHTML = `<strong>Grand Total</strong>
     ${duoCell(all.val / usdtIDR, all.val)}
-    ${returnPill(all.cost > 0 ? all.gain / all.cost * 100 : null, all.gain)}`;
+    ${returnPill(allRet.pct, allRet.total)}`;
 }
 
 // ─── SWITCH PERIOD ───
