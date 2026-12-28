@@ -609,6 +609,45 @@ tbody tr:hover{ background: var(--glass-row-hv); }
   :root:not([data-theme="dark"]) .e-input, :root:not([data-theme="dark"]) .e-sm{ background: rgba(255,255,255,.6); }
 }
 
+/* ── PAGE HEADER, FILTERS, ASSET PAGE ── */
+.title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;} .title-row .ph-title{margin:0;}
+.field-lbl{display:block;font-size:11px;margin-bottom:6px;color:var(--fg2);}
+.field-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;} .checks{gap:8px 16px;}
+.seg{display:flex;flex-wrap:wrap;gap:4px;}
+.metrics.strip{grid-template-columns:repeat(6,auto);gap:0;padding:14px 4px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);}
+.metrics.strip .metric{background:none;border:0;border-left:3px solid var(--border2);border-radius:0;box-shadow:none;padding:2px 12px;margin:0 6px;
+  backdrop-filter:none;-webkit-backdrop-filter:none;min-width:0;}
+.metrics.strip .m-val{font-size:16px;}
+@media(max-width:1000px){.metrics.strip{grid-template-columns:repeat(3,1fr);row-gap:16px;}}
+@media(max-width:700px){.metrics.strip{grid-template-columns:repeat(2,1fr);}}
+.inv-hdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 16px;}
+.inv-ttl{font-size:16px;font-weight:700;letter-spacing:-.3px;} .inv-sub{font-size:12px;color:var(--fg2);margin-top:2px;}
+.inv-hdr .e-sm{width:150px;}
+.rep-group{margin:22px 0 10px;} .rep-group:first-child{margin-top:0;}
+.rep-card svg{display:block;width:100%;height:96px;border-radius:8px;background:var(--accent-bg);margin-bottom:8px;}
+.tmap{position:relative;height:300px;}
+.tile{position:absolute;padding:1px;font-size:12px;font-variant-numeric:tabular-nums;}
+.tile > div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:4px;color:var(--fg);}
+.tile.up > div{background:rgba(16,185,129,.28);} .tile.down > div{background:rgba(255,75,110,.28);}
+body.detail-open{overflow:hidden;}
+.detail-overlay{top:var(--nav-h,53px);z-index:90;background:var(--bg) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;display:block;overflow-y:auto;}
+.detail-overlay .detail-panel{max-width:1140px;max-height:none;margin:0 auto;padding:22px 20px 90px;overflow:visible;
+  background:none !important;border:0;border-radius:0;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}
+.ai-section-hdr{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;font-weight:600;} .ai-powered{font-weight:400;color:var(--fg2);}
+.detail-sym{font-size:22px;}
+.dtabs{display:flex;gap:20px;border-bottom:1px solid var(--border2);margin-bottom:18px;}
+.dtab{padding:8px 0 10px;border:0;background:none;color:var(--fg2);font:600 13px 'Inter',system-ui,sans-serif;cursor:pointer;}
+.dtab.active{color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent);}
+.dsummary{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;} .dsummary[hidden]{display:none;}
+.dsummary .detail-inv{padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-card);}
+.detail-overlay .detail-chart-wrap{height:260px;}
+.eq{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:16px;padding:10px 12px;border-radius:8px;
+  background:var(--bg-hover);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;}
+.eq small{display:block;font-size:10px;font-weight:400;color:var(--fg2);} .eq b{color:var(--fg3);}
+[data-dpane="trades"] .trade-section:first-child{margin-top:0;padding-top:0;border:0;}
+@media(max-width:860px){.dsummary{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:480px){.title-row .spacer{display:none;} .title-row .ph-title{width:100%;} .inv-hdr .e-sm{flex:1;}}
+
 /* ── VIEW OPTIONS ── */
 .rep-export{float:right;}
 .custom-range{display:inline-flex;align-items:center;gap:6px;color:var(--fg2);} .custom-range .e-sm{width:auto;}
@@ -630,7 +669,7 @@ th[aria-sort="ascending"]::after{content:' ▲';} th[aria-sort="descending"]::af
 @media(max-width:480px){ .opt-bar .spacer{display:none;} .opt-bar .btn-primary{margin-left:auto;} }
 
 /* ── ANALYTICS & REPORTS ── */
-body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange, .custom-range, #editBtn){ display:none; }
+body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
 .bars{display:flex;flex-direction:column;gap:12px;}
 .bar-row{display:grid;grid-template-columns:52px 1fr 104px;align-items:center;gap:12px;font-size:13px;}
@@ -709,19 +748,8 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
 <main class="main">
 
   <!-- HEADER -->
-  <div class="ph-title" id="portTitle">Muhammad Iqbal's Portfolio</div>
-  <div class="date-bar">
-    <button class="dchip" data-p="today">Today</button>
-    <button class="dchip" data-p="7d">7D</button>
-    <button class="dchip" data-p="12m">12M</button>
-    <button class="dchip" data-p="ytd">YTD</button>
-    <button class="dchip" data-p="fy">FY</button>
-    <button class="dchip active" data-p="all">All</button>
-    <button class="dchip" data-p="custom">Custom</button>
-    <span class="custom-range" id="customRange" hidden>
-      <input type="date" class="e-sm" id="cFrom" aria-label="From"> – <input type="date" class="e-sm" id="cTo" aria-label="To">
-    </span>
-    <span class="drange" id="dateRange"></span>
+  <div class="title-row">
+    <div class="ph-title" id="portTitle">Muhammad Iqbal's Portfolio</div>
     <div class="spacer"></div>
     <button class="btn" id="dataBtn" style="padding:5px 11px;font-size:12px;">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -731,21 +759,36 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
       Refresh
     </button>
+    <button class="btn btn-primary" id="addInvBtn" onclick="openAddModal()">+ Add investment</button>
   </div>
 
   <div id="view-investments">
-  <!-- VIEW OPTIONS -->
+  <!-- FILTERS -->
   <div class="opt-bar">
-    <label><input type="checkbox" data-ui="closed"> Show closed positions</label>
-    <label><input type="checkbox" data-ui="graph"> Show graph</label>
-    <label><input type="checkbox" data-ui="split"> Split graph by market</label>
-    <div class="spacer"></div>
-    <details class="col-menu" id="colMenu"><summary class="btn">Columns</summary><div id="colList"></div></details>
-    <div class="curr-toggle" title="Show the Return column as">
-      <button class="curr-btn" data-unit="pct">%</button>
-      <button class="curr-btn" data-unit="idr">IDR</button>
+    <div class="field"><span class="field-lbl">Date range</span>
+      <div class="field-row">
+        <div class="seg">
+          <button class="dchip" data-p="today">Today</button>
+          <button class="dchip" data-p="7d">7D</button>
+          <button class="dchip" data-p="12m">12M</button>
+          <button class="dchip" data-p="ytd">YTD</button>
+          <button class="dchip" data-p="fy">FY</button>
+          <button class="dchip active" data-p="all">All</button>
+          <button class="dchip" data-p="custom">Custom</button>
+        </div>
+        <span class="custom-range" id="customRange" hidden>
+          <input type="date" class="e-sm" id="cFrom" aria-label="From"> – <input type="date" class="e-sm" id="cTo" aria-label="To">
+        </span>
+        <span class="drange" id="dateRange"></span>
+      </div>
     </div>
-    <button class="btn btn-primary" onclick="openAddModal()">+ Add investment</button>
+    <div class="field"><span class="field-lbl">Show</span>
+      <div class="field-row checks">
+        <label><input type="checkbox" data-ui="closed"> Closed positions</label>
+        <label><input type="checkbox" data-ui="graph"> Graph</label>
+        <label><input type="checkbox" data-ui="split"> Graph per market</label>
+      </div>
+    </div>
   </div>
 
   <!-- PORTFOLIO BANNER -->
@@ -770,7 +813,7 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
   </div>
 
   <!-- METRICS -->
-  <div class="metrics">
+  <div class="metrics strip">
     <div class="metric" title="Crypto and IDX holdings at current prices">
       <div class="m-lbl">Portfolio Value</div>
       <div class="m-val" id="mVal">—</div>
@@ -821,6 +864,18 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
     <div class="chart-clock-bar">
       <span class="chart-clock"><span id="witClock">—:—:—</span><span class="tz-lbl">UTC</span></span>
     </div>
+  </div>
+
+  <!-- TABLE TOOLS -->
+  <div class="inv-hdr">
+    <div><div class="inv-ttl">Your investments</div><div class="inv-sub" id="invSub"></div></div>
+    <div class="spacer"></div>
+    <input type="search" class="e-sm" id="invSearch" placeholder="Search asset" aria-label="Search asset">
+    <div class="curr-toggle" title="Show the Return column as">
+      <button class="curr-btn" data-unit="idr">IDR</button>
+      <button class="curr-btn" data-unit="pct">%</button>
+    </div>
+    <details class="col-menu" id="colMenu"><summary class="btn">Edit table</summary><div id="colList"></div></details>
   </div>
 
   <!-- EDIT BAR -->
@@ -1027,8 +1082,14 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
           <div class="detail-name" id="dName">—</div>
         </div>
       </div>
-      <button class="modal-close" onclick="closeDetail()">✕</button>
+      <button class="btn" onclick="closeDetail()">← Back</button>
     </div>
+    <div class="dtabs" role="tablist">
+      <button class="dtab active" role="tab" data-dtab="summary">Summary</button>
+      <button class="dtab" role="tab" data-dtab="trades">Trades &amp; income</button>
+    </div>
+    <div class="dsummary" data-dpane="summary">
+    <div>
     <!-- Price chart from first purchase date -->
     <div id="dChartArea">
       <div class="detail-chart-msg" id="dChartMsg" hidden>Loading chart…</div>
@@ -1038,8 +1099,6 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
     </div>
     <!-- Return stats -->
     <div class="detail-stats" id="dStats"></div>
-    <!-- Investment details -->
-    <div class="detail-inv" id="dInv"></div>
     <!-- AI Price Analysis -->
     <div class="ai-section" id="dAISection" hidden>
       <div class="ai-section-hdr">
@@ -1050,6 +1109,11 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
         <div style="color:var(--fg3);font-size:12px;padding:8px 0;">Loading analysis…</div>
       </div>
     </div>
+    </div>
+    <!-- Investment details -->
+    <div class="detail-inv" id="dInv"></div>
+    </div>
+    <div data-dpane="trades" hidden>
     <!-- Trade History -->
     <div class="trade-section">
       <div class="trade-sec-hdr">
@@ -1092,12 +1156,13 @@ body:not([data-view="investments"]) :is(.date-bar > .dchip:not(.ychip), .drange,
       </div>
       <button class="trade-add-btn" onclick="openAddModalFromDetail();setTradeType('dividend')">+ Add dividend</button>
     </div>
+    </div>
   </div>
 </div>
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.0
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.1
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1185,7 +1250,7 @@ function computePosition(trades){
       if(qty < -EPS) oversold = true;
       qty = 0; costUSD = 0; costIDR = 0;
     }
-    steps.push({date: t.date, qty});
+    steps.push({date: t.date, qty, cost: costIDR});
   });
   return {qty, costUSD, costIDR, realized, soldCost, income, sales, steps, oversold};
 }
@@ -1396,8 +1461,10 @@ function sortKey(a, type, k){
   if(k === 'capital' || k === 'fx') return v[k];
   return k === 'val' ? v.valIDR : ui.unit === 'idr' ? (v.retPct === null ? null : v.gain) : v.retPct;
 }
+let invQuery = '';
+function matchesSearch(a){ return !invQuery || (a.symbol + ' ' + a.name).toLowerCase().includes(invQuery); }
 function sortedRows(type){
-  const rows = S[type].map((a, i) => ({a, i})).filter(r => editMode || ui.closed || r.a.qty > 0);
+  const rows = S[type].map((a, i) => ({a, i})).filter(r => editMode || ((ui.closed || r.a.qty > 0) && matchesSearch(r.a)));
   const s = ui.sort[type];
   if(!s) return rows.sort((x, y) => type === 'crypto'
     ? (cryptoMarketCaps[y.a.symbol] || 0) - (cryptoMarketCaps[x.a.symbol] || 0)
@@ -1890,13 +1957,14 @@ function renderMarket(type, label, bodyId){
       <td><div class="asset">${logoCell(type, a.symbol, a.color)}
         <div><div class="aname">${a.symbol}</div><div class="afull">${a.name}</div>${pair}</div></div></td>
       ${cols.map(c => `<td>${holdingCell(c.k, a, type, i, v)}</td>`).join('')}</tr>`;
-  }).join('') || `<tr><td colspan="${cols.length + 1}" class="trade-empty">No open positions</td></tr>`;
+  }).join('') || `<tr><td colspan="${cols.length + 1}" class="trade-empty">${invQuery ? 'No match' : 'No open positions'}</td></tr>`;
 
   // Return is on total cost, not an average of percentages
   const foot = {val: () => duoCell(tot.val / usdtIDR, tot.val), cost: () => `<span class="mono">${fInt(tot.cost)}</span>`,
     capital: () => gainCell(tot.capital), fx: () => gainCell(tot.fx), income: () => gainCell(tot.income),
     ret: () => returnPill(tot.retPct, tot.gain)};
-  document.getElementById(bodyId+'Foot').innerHTML = `<tr class="tot-row"><td>Total ${label}</td>${
+  // Totals cover the whole market, so hide them while a search filters the rows
+  document.getElementById(bodyId+'Foot').innerHTML = invQuery && !editMode ? '' : `<tr class="tot-row"><td>Total ${label}</td>${
     cols.map(c => `<td>${foot[c.k] ? foot[c.k]() : ''}</td>`).join('')}</tr>`;
   document.getElementById(type+'Badge').textContent = rows.length;
 }
@@ -1906,6 +1974,10 @@ function renderTables(force){
   if(editMode && !force) return;
   renderMarket('crypto', 'Crypto', 'c');
   renderMarket('idx', 'IDX', 'i');
+
+  const hidden = COLS.filter(c => !ui.cols.includes(c.k)).length;
+  document.getElementById('invSub').textContent = [hidden ? `${hidden} hidden column${hidden > 1 ? 's' : ''}` : 'All columns',
+    'Grouped by market', ui.closed ? 'Open and closed positions' : 'Open positions'].join(' · ');
 
   const all = portfolioTotals();
   document.getElementById('grandTotal').innerHTML = `<strong>Grand Total</strong>
@@ -2300,13 +2372,19 @@ const REPORTS = {
   sold:        {title:'Sold Securities', desc:'Profit or loss on every sell, based on average cost at the time.'},
   dividends:   {title:'Dividends',       desc:'Income received, per payment and per year.'},
   trades:      {title:'All Trades',      desc:'Every buy, sell, dividend and adjustment in one list.'},
+  cost:        {title:'Historical Cost', desc:'What your holdings cost at the start and end of each year.'},
 };
 let view = 'investments', report = null, reportYear = 'all';
 
 // Routes: #investments (default), #analytics, #reports, #reports/<name>
 function applyRoute(){
-  const [v, r] = location.hash.slice(1).split('/');
+  let [v, r, sym] = location.hash.slice(1).split('/');
   if(editMode) setEdit(false);
+  const wasOpen = !!detailState, before = view + report;
+  const target  = v === 'asset' && (r === 'crypto' || r === 'idx') ? S[r].findIndex(a => a.symbol === sym) : -1;
+  const kind = r;
+  if(v === 'asset') [v, r] = [view, report]; // keep the page behind it
+  else if(detailState) closeDetail();
   view = v === 'analytics' || v === 'reports' ? v : 'investments';
   const next = view === 'reports' && Object.hasOwn(REPORTS, r || '') ? r : null;
   if(next !== report) reportYear = 'all';
@@ -2318,7 +2396,8 @@ function applyRoute(){
     view === 'investments' ? "Muhammad Iqbal's Portfolio" : report ? REPORTS[report].title : view === 'analytics' ? 'Analytics' : 'Reports';
   if(chart && view === 'investments') chart.resize(); // it cannot measure itself while hidden
   renderView();
-  window.scrollTo(0, 0);
+  if(target >= 0) openDetail(kind, target);
+  else if(!wasOpen || before !== view + report) window.scrollTo(0, 0);
 }
 function go(route){ location.hash = route; }
 
@@ -2415,9 +2494,63 @@ function analyticsHTML(){
 }
 
 // ─── REPORTS ───
+const REPORT_GROUPS = [
+  ['Performance', ['performance','sold']],
+  ['Asset allocation', ['allocation']],
+  ['Income and records', ['dividends','trades','cost']],
+];
+// Small pictures: x, y, width, height, opacity
+const REPORT_ART = {
+  performance: [[8,8,96,54,.55],[108,8,64,30,.3],[108,42,38,20,.45],[150,42,22,20,.2]],
+  sold:        [[8,8,164,10,.5],[8,24,164,10,.18],[8,38,164,10,.18],[8,52,96,10,.5]],
+  allocation:  [[8,8,150,12,.55],[8,28,94,12,.4],[8,48,48,12,.28]],
+  dividends:   [[14,40,20,22,.3],[46,30,20,32,.4],[78,34,20,28,.3],[110,16,20,46,.55],[142,24,20,38,.4]],
+  trades:      [[8,8,40,10,.55],[54,8,118,10,.2],[8,26,40,10,.35],[54,26,118,10,.2],[8,44,40,10,.55],[54,44,118,10,.2]],
+  cost:        [[24,34,52,28,.3],[104,14,52,48,.55]],
+};
 function reportListHTML(){
-  return `<div class="rep-grid">${Object.entries(REPORTS).map(([id, r]) =>
-    `<a class="rep-card" href="#reports/${id}"><strong>${r.title}</strong><span>${r.desc}</span></a>`).join('')}</div>`;
+  return REPORT_GROUPS.map(([name, ids]) => `<div class="inv-ttl rep-group">${name}</div>
+    <div class="rep-grid">${ids.map(id => `<a class="rep-card" href="#reports/${id}">
+      <svg viewBox="0 0 180 70" aria-hidden="true">${REPORT_ART[id].map(([x,y,w,h,o]) =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--accent)" opacity="${o}"/>`).join('')}</svg>
+      <strong>${REPORTS[id].title}</strong><span>${REPORTS[id].desc}</span></a>`).join('')}</div>`).join('');
+}
+
+// Squarified treemap: fills w×h with tiles sized by val, as square as possible
+function squarify(items, x, y, w, h){
+  const out = [];
+  let rest = [...items].sort((p, q) => q.val - p.val);
+  let left = sum(rest, i => i.val);
+  while(rest.length){
+    const area = w * h / left, side = Math.min(w, h);
+    const worst = row => { const s = sum(row, i => i.val) * area, t = s / side;
+      return Math.max(...row.map(i => { const l = i.val * area / t; return Math.max(l / t, t / l); })); };
+    let n = 1;
+    while(n < rest.length && worst(rest.slice(0, n + 1)) <= worst(rest.slice(0, n))) n++;
+    const row = rest.slice(0, n), rowSum = sum(row, i => i.val), thick = rowSum * area / side;
+    let pos = 0;
+    row.forEach(i => {
+      const len = i.val / rowSum * side;
+      out.push(w >= h ? {...i, x, y: y + pos, w: thick, h: len} : {...i, x: x + pos, y, w: len, h: thick});
+      pos += len;
+    });
+    if(w >= h){ x += thick; w -= thick; } else { y += thick; h -= thick; }
+    rest = rest.slice(n); left -= rowSum;
+  }
+  return out;
+}
+function treemapHTML(rows){
+  const open = rows.filter(r => r.v.valIDR > 0).map(r => ({val: r.v.valIDR, r}));
+  if(!open.length) return '';
+  const W = 1000, H = 300;
+  const markets = ['crypto','idx'].map(m => open.filter(i => i.r.type === m)).filter(m => m.length)
+    .map(items => ({items, val: sum(items, i => i.val)}));
+  const tiles = squarify(markets, 0, 0, W, H).flatMap(m => squarify(m.items, m.x, m.y, m.w, m.h));
+  return cardHTML('Holdings Map', 'Size = current value · colour = total return', `<div class="tmap">${tiles.map(t => {
+    const pct = t.r.pct === null ? '—' : fPct(t.r.pct);
+    return `<div class="tile ${t.r.total >= 0 ? 'up' : 'down'}" title="${t.r.a.symbol}: IDR ${fInt(t.val)}, ${pct}"
+      style="left:${t.x/W*100}%;top:${t.y/H*100}%;width:${t.w/W*100}%;height:${t.h/H*100}%"><div><b>${t.r.a.symbol}</b>${pct}</div></div>`;
+  }).join('')}</div>`);
 }
 const yearOf = d => d === '—' ? 'Undated' : d.slice(0, 4);
 function setReportYear(y){ reportYear = y; renderView(); }
@@ -2448,7 +2581,7 @@ const REPORT_BODY = {
         gainCell(r.v.capital), gainCell(r.v.fx), gainCell(r.a.income), gainCell(r.a.realized), gainCell(r.total), pctCell(r.pct))}</tr>`),
         `<tr class="tot-row">${total(label, t[type])}</tr>`];
     });
-    return `<div class="rep-note">Since your first trade, in IDR. Return is on the cost of everything held and sold.</div>` + tableHTML(
+    return treemapHTML(rows) + `<div class="rep-note">Since your first trade, in IDR. Return is on the cost of everything held and sold.</div>` + tableHTML(
       ['Asset','Value','Capital','Currency','Dividends','Realized','Total','Return'], body, total('Grand Total', t));
   },
   allocation(){
@@ -2476,6 +2609,27 @@ const REPORT_BODY = {
     return chips + tableHTML(['Asset','Date','Notes','Amount (IDR)'],
       list.map(d => `<tr>${cells(assetCell(d.a, d.type), d.date, d.notes ? esc(d.notes) : DASH, `<span class="mono">${fInt(d.amount)}</span>`)}</tr>`),
       cells('Total', '', '', `<span class="mono">${fInt(sum(list, d => d.amount))}</span>`));
+  },
+  cost(){
+    const held = byType((a, type) => ({a, type, p: computePosition(a.trades)})).filter(h => h.a.trades.length);
+    if(!held.length) return emptyHTML('No trades yet.');
+    const now = localDate().slice(0, 4);
+    const first = held.flatMap(h => h.a.trades.map(t => t.date)).filter(x => x !== '—').sort()[0]?.slice(0, 4) || now;
+    const years = []; for(let y = +now; y >= +first; y--) years.push(String(y));
+    const year = years.includes(reportYear) ? reportYear : now;
+    // Undated trades count as held from the start
+    const costBy = (p, day) => p.steps.filter(s => s.date === '—' || s.date <= day).at(-1)?.cost || 0;
+    const rows = held.map(h => {
+      const open = costBy(h.p, `${year - 1}-12-31`), close = costBy(h.p, `${year}-12-31`);
+      const sold = sum(h.p.sales.filter(s => s.date.startsWith(year)), s => s.cost);
+      return {...h, open, close, sold, added: close - open + sold};
+    }).filter(r => r.open || r.close || r.added || r.sold);
+    const num = v => v > 0.5 ? `<span class="mono">${fInt(v)}</span>` : DASH;
+    return `<div class="date-bar">${years.map(y => `<button class="ychip dchip${y === year ? ' active' : ''}" onclick="setReportYear('${y}')">${y}</button>`).join('')}</div>`
+      + (!rows.length ? emptyHTML('Nothing held in ' + year + '.') : tableHTML(['Asset','Cost on 1 Jan','Added','Cost of sold',year === now ? 'Cost now' : 'Cost on 31 Dec'],
+        rows.map(r => `<tr>${cells(assetCell(r.a, r.type), num(r.open), num(r.added), num(r.sold), num(r.close))}</tr>`),
+        cells('Total', ...['open','added','sold','close'].map(k => num(sum(rows, r => r[k]))))))
+      + '<div class="rep-note">In IDR, at average cost including fees. This is what you paid, not market value.</div>';
   },
   trades(){
     const all = byType((a, type, i) => a.trades.map(t => ({...t, a, i, kind: type}))).flat().sort(newestFirst);
@@ -2965,6 +3119,14 @@ function saveAddTrade(){
 // ASSET DETAIL PANEL
 // ════════════════════════════════════════
 
+function setDetailTab(tab){
+  document.querySelectorAll('[data-dtab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.dtab === tab);
+    b.ariaSelected = b.dataset.dtab === tab;
+  });
+  document.querySelectorAll('[data-dpane]').forEach(p => { p.hidden = p.dataset.dpane !== tab; });
+}
+
 function openDetail(type, assetIdx){
   if(editMode) return; // don't open detail in edit mode
   const asset = type === 'crypto' ? S.crypto[assetIdx] : S.idx[assetIdx];
@@ -2989,6 +3151,13 @@ function openDetail(type, assetIdx){
   document.getElementById('dSym').textContent  = asset.symbol;
   document.getElementById('dName').textContent = asset.name;
   document.getElementById('detailOverlay').hidden = false;
+  document.getElementById('detailOverlay').scrollTop = 0;
+  document.body.classList.add('detail-open');
+  document.documentElement.style.setProperty('--nav-h', document.querySelector('.nav').offsetHeight + 'px');
+  setDetailTab('summary');
+  // Its own address, so the browser's Back button closes it
+  const hash = `#asset/${type}/${asset.symbol}`;
+  if(location.hash !== hash) history.pushState(null, '', hash);
 
   // Render stats, investment details, and trade history
   renderDetailStats(type, asset);
@@ -3041,6 +3210,8 @@ function openDetail(type, assetIdx){
 
 function closeDetail(){
   document.getElementById('detailOverlay').hidden = true;
+  document.body.classList.remove('detail-open');
+  if(location.hash.startsWith('#asset/')) history.replaceState(null, '', '#' + view + (report ? '/' + report : ''));
   detailState = null;
   detailSeq++;
   if(detailChartInst){ detailChartInst.destroy(); detailChartInst = null; }
@@ -3170,6 +3341,8 @@ function renderDetailStats(type, asset){
   const held = asset.qty > 0;
   const usd  = type === 'crypto';
   document.getElementById('dInv').innerHTML = `
+    ${held ? `<div class="eq"><div><small>Price (IDR)</small>${v.priced ? fInt(v.price * (usd ? usdtIDR : 1)) : '—'}</div><b>×</b>
+      <div><small>Qty</small>${fQty(asset.qty, asset.symbol)}</div><b>=</b><div><small>Value (IDR)</small>${fInt(v.valIDR)}</div></div>` : ''}
     <div class="di-ttl">Your Investment</div>
     <div class="di-grid">
       ${!held ? item('Current Value','—') : usd
@@ -3481,8 +3654,9 @@ function setCustomRange(){
 ['cFrom','cTo'].forEach(id => document.getElementById(id).addEventListener('change', setCustomRange));
 
 // Close detail/modal on overlay click
-document.getElementById('detailOverlay').addEventListener('click', function(e){
-  if(e.target === this) closeDetail();
+document.querySelectorAll('[data-dtab]').forEach(b => b.addEventListener('click', () => setDetailTab(b.dataset.dtab)));
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && detailState && document.getElementById('addModal').hidden && document.getElementById('dataModal').hidden) closeDetail();
 });
 document.getElementById('addModal').addEventListener('click', function(e){
   if(e.target === this) closeAddModal();
@@ -3503,6 +3677,10 @@ document.addEventListener('keydown', e => {
   const id = e.target.dataset.sort;
   e.target.click();
   document.querySelector(`[data-sort="${id}"]`).focus(); // the header was redrawn
+});
+document.getElementById('invSearch').addEventListener('input', e => {
+  invQuery = e.target.value.trim().toLowerCase();
+  renderTables();
 });
 document.getElementById('colList').innerHTML = COLS.map(c =>
   `<label><input type="checkbox" data-col="${c.k}"${ui.cols.includes(c.k) ? ' checked' : ''}> ${c.name || c.l.crypto || c.l}</label>`).join('');
