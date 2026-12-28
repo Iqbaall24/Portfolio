@@ -150,12 +150,6 @@ body{background:var(--bg);color:var(--fg);font-family:'Inter',system-ui,sans-ser
 .chart-sub{font-size:11px;color:var(--fg3);}
 .chart-wrap{position:relative;height:180px;}
 
-/* ── EDIT BAR ── */
-.edit-bar{background:var(--accent-bg);border:1px solid rgba(59,130,246,.3);border-radius:var(--r);
-  padding:10px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.eb-text{font-size:13px;color:var(--fg2);flex:1;min-width:180px;}
-.eb-text strong{color:var(--fg);}
-
 /* ── SECTION ── */
 .section{margin-bottom:24px;}
 .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
@@ -358,9 +352,6 @@ td:first-child{text-align:left;}
   /* Section header */
   .sec-hdr{ flex-wrap:wrap; gap:8px; }
 
-  /* Edit bar */
-  .edit-bar{ flex-wrap:wrap; gap:8px; font-size:12px; }
-
   /* Detail panel — already bottom sheet on mobile, just ensure full width */
   .detail-panel{ max-width:100%; border-radius:16px 16px 0 0; }
 
@@ -519,7 +510,7 @@ body::before{
 }
 
 /* Shared glass material */
-.nav, .pf-banner, .metric, .chart-card, .tbl-wrap, .edit-bar,
+.nav, .pf-banner, .metric, .chart-card, .tbl-wrap,
 .modal-box, .detail-panel, .toast, .asset-dd{
   background:
     linear-gradient(180deg, var(--glass-sheen) 0%, transparent 42%),
@@ -532,11 +523,6 @@ body::before{
               inset 0 -1px 0 rgba(255,255,255,.03);
 }
 .nav{ border-width:0 0 1px 0; box-shadow: 0 1px 0 var(--glass-edge), 0 8px 24px rgba(0,0,0,.12); }
-.edit-bar{ background:
-    linear-gradient(180deg, var(--glass-sheen) 0%, transparent 42%),
-    linear-gradient(0deg, var(--accent-bg), var(--accent-bg)),
-    var(--glass-bg);
-  border-color: rgba(59,130,246,.35); }
 
 /* Tables sit on the glass of .tbl-wrap — make rows transparent */
 thead th{ background: rgba(255,255,255,.025); border-bottom-color: var(--glass-edge); }
@@ -677,7 +663,7 @@ th[aria-sort="ascending"]::after{content:' ▲';} th[aria-sort="descending"]::af
 @media(max-width:480px){ .opt-bar .spacer{display:none;} .opt-bar .btn-primary{margin-left:auto;} }
 
 /* ── ANALYTICS & REPORTS ── */
-body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
+body:not([data-view="investments"]) #addInvBtn{ display:none; }
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
 .bars{display:flex;flex-direction:column;gap:12px;}
 .bar-row{display:grid;grid-template-columns:52px 1fr 104px;align-items:center;gap:12px;font-size:13px;}
@@ -714,7 +700,7 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
 
 /* Accessibility / fallback: solid surfaces when transparency is reduced or unsupported */
 @media (prefers-reduced-transparency: reduce){
-  .nav, .pf-banner, .metric, .chart-card, .tbl-wrap, .edit-bar, .modal-box, .detail-panel,
+  .nav, .pf-banner, .metric, .chart-card, .tbl-wrap, .modal-box, .detail-panel,
   .toast, .asset-dd, .btn, .dchip, .nav-clock, .badge, .add-btn, .curr-toggle,
   .modal-overlay, .detail-overlay{
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -747,10 +733,6 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
     TradingView
   </a>
-  <button class="btn btn-primary" id="editBtn">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-    Edit
-  </button>
 </nav>
 
 <main class="main">
@@ -890,17 +872,6 @@ body:not([data-view="investments"]) :is(#addInvBtn, #editBtn){ display:none; }
       <button class="curr-btn" data-unit="pct">%</button>
     </div>
     <details class="col-menu" id="colMenu"><summary class="btn">Edit table</summary><div id="colList"></div></details>
-  </div>
-
-  <!-- EDIT BAR -->
-  <div class="edit-bar" id="editBar" hidden>
-    <span style="font-size:16px;">✏️</span>
-    <div class="eb-text"><strong>Edit Mode</strong> — Edit values directly. Data saved in your browser.</div>
-    <button class="btn btn-success" id="saveBtn">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-      Save
-    </button>
-    <button class="btn" id="cancelBtn">Cancel</button>
   </div>
 
   <!-- CRYPTO -->
@@ -1239,7 +1210,7 @@ const IDX_TICKERS = {
 //                price is USD for crypto, IDR for IDX; rate is USDT/IDR on the trade date (1 for IDX)
 //   dividend   : {id, date, type, amount, notes}   amount is IDR received
 //   adjust     : {id, date, type, qty, costUSD, costIDR, notes}
-//                signed deltas, written when the user edits a position by hand
+//                signed deltas, from older versions where a position could be edited by hand
 const EPS = 1e-10;
 
 function sortTrades(trades){
@@ -1467,7 +1438,6 @@ function saveCache(){
 
 // ─── STATE ───
 let S = loadS();
-let editMode = false;
 let chart = null;
 let activePeriod = 'all';
 
@@ -1541,7 +1511,7 @@ function totalReturn(t){
 let invQuery = '';
 function matchesSearch(a){ return !invQuery || (a.symbol + ' ' + a.name).toLowerCase().includes(invQuery); }
 function sortedRows(type){
-  const rows = S[type].map((a, i) => ({a, i})).filter(r => editMode || ((ui.closed || r.a.qty > 0) && matchesSearch(r.a)));
+  const rows = S[type].map((a, i) => ({a, i})).filter(r => (ui.closed || r.a.qty > 0) && matchesSearch(r.a));
   const s = ui.sort[type];
   if(!s) return rows.sort((x, y) => type === 'crypto'
     ? (cryptoMarketCaps[y.a.symbol] || 0) - (cryptoMarketCaps[x.a.symbol] || 0)
@@ -1553,7 +1523,6 @@ function sortedRows(type){
   });
 }
 function toggleSort(type, k){
-  if(editMode) return; // re-sorting would redraw the inputs being typed in
   const s = ui.sort[type], first = k === 'name' ? 1 : -1;
   ui.sort[type] = !s || s.k !== k ? {k, d: first} : s.d === first ? {k, d: -first} : null; // third click: default order
   renderTables();
@@ -1983,8 +1952,7 @@ const COLS = [ // Asset is always shown; the rest can be switched on and off
   {k:'ret',   l:'Return'},
 ];
 function visibleCols(type){
-  return COLS.filter(c => (!c.only || c.only === type)
-    && (ui.cols.includes(c.k) || (editMode && (c.k === 'avg' || c.k === 'qty'))));
+  return COLS.filter(c => (!c.only || c.only === type) && ui.cols.includes(c.k));
 }
 
 function fMktCap(val){
@@ -2016,12 +1984,10 @@ function duoCell(usd, idr){
   return `<div class="td-avg"><div class="mono">${fUSD(usd)}</div><div class="sub">IDR ${fInt(idr)}</div></div>`;
 }
 
-function holdingCell(k, a, type, i, v){
+function holdingCell(k, a, type, v){
   const crypto = type === 'crypto', held = a.qty > 0;
-  const input  = (f, value, step) => `<input class="e-input" data-t="${type}" data-i="${i}" data-f="${f}" value="${value}" type="number" step="${step}">`;
   switch(k){
     case 'avg':
-      if(editMode) return a.index ? DASH : input('avg', crypto ? a.avgBuyUSDT : a.avgBuy, 'any');
       return !held ? DASH : crypto ? duoCell(a.avgBuyUSDT, a.avgBuy)
         : `<span class="mono">IDR ${a.avgBuy.toLocaleString('en-US',{maximumFractionDigits:2})}</span>`;
     case 'price':
@@ -2033,7 +1999,6 @@ function holdingCell(k, a, type, i, v){
     }
     case 'cap': return fMktCap(cryptoMarketCaps[a.symbol]);
     case 'qty':
-      if(editMode && !a.index) return input('qty', a.qty, 'any');
       return held ? `<span class="mono">${fQty(a.qty, a.symbol)}</span>` : `<span class="closed">${a.index ? 'INDEX' : a.trades.length ? 'CLOSED' : 'NO TRADES'}</span>`;
     case 'val':     return held ? duoCell(v.valIDR / usdtIDR, v.valIDR) : DASH;
     case 'cost':    return held ? `<span class="mono">${fInt(a.costBase)}</span>` : DASH;
@@ -2053,13 +2018,13 @@ function renderMarket(type, label, bodyId){
   const rowHTML = ({a, i}) => {
     const v = valuePosition(a, type);
     const pair = type === 'idx' ? '' : `<div class="apair">${a.symbol === 'USDT' ? 'USDT/IDR' : a.symbol+'/USDT'}</div>`;
-    return `<tr${editMode ? '' : ` class="row-click" onclick="openDetail('${type}',${i})"`}>
+    return `<tr class="row-click" onclick="openDetail('${type}',${i})">
       <td><div class="asset">${logoCell(type, a.symbol, a.color)}
         <div><div class="aname">${a.symbol}</div><div class="afull">${a.name}</div>${pair}</div></div></td>
-      ${cols.map(c => `<td>${holdingCell(c.k, a, type, i, v)}</td>`).join('')}</tr>`;
+      ${cols.map(c => `<td>${holdingCell(c.k, a, type, v)}</td>`).join('')}</tr>`;
   };
   let html;
-  if(ui.gains && !editMode){
+  if(ui.gains){
     const parts = [[], [], []]; // gains, losses, never traded or no price
     rows.forEach(r => { const x = tableReturn(r.a, type); parts[x.pct === null ? 2 : x.total >= 0 ? 0 : 1].push(r); });
     html = parts.map((list, n) => {
@@ -2078,14 +2043,12 @@ function renderMarket(type, label, bodyId){
     capital: () => gainCell(tot.capital), fx: () => gainCell(tot.fx), income: () => gainCell(tot.income),
     ret: () => { const r = totalReturn(tot); return returnPill(r.pct, r.total); }};
   // Totals cover the whole market, so hide them while a search filters the rows
-  document.getElementById(bodyId+'Foot').innerHTML = invQuery && !editMode ? '' : `<tr class="tot-row"><td>Total ${label}</td>${
+  document.getElementById(bodyId+'Foot').innerHTML = invQuery ? '' : `<tr class="tot-row"><td>Total ${label}</td>${
     cols.map(c => `<td>${foot[c.k] ? foot[c.k]() : ''}</td>`).join('')}</tr>`;
   document.getElementById(type+'Badge').textContent = rows.length;
 }
 
-function renderTables(force){
-  // While editing, a price tick must not redraw the inputs being typed in
-  if(editMode && !force) return;
+function renderTables(){
   renderMarket('crypto', 'Crypto', 'c');
   renderMarket('idx', 'IDX', 'i');
 
@@ -2473,48 +2436,6 @@ function initChart(){
   });
 }
 
-// ─── EDIT ───
-function setEdit(on){
-  editMode = on;
-  document.getElementById('editBar').hidden = !on;
-  const eb = document.getElementById('editBtn');
-  eb.innerHTML = on
-    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Close Edit'
-    : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit';
-  renderTables(true);
-}
-
-// Edits are stored as adjustment entries next to the trades, so the next trade
-// builds on the edited position instead of discarding it.
-function saveEdits(){
-  const next = {};
-  document.querySelectorAll('[data-t]').forEach(inp => {
-    const {t, i, f} = inp.dataset;
-    const row = next[t+i] = next[t+i] || {type: t, a: S[t][+i]};
-    row[f] = parseFloat(inp.value);
-  });
-  const adjustments = [];
-  for(const {type, a, qty, avg} of Object.values(next)){
-    if(!(qty >= 0) || !(avg >= 0)){ toast(`${a.symbol}: enter a valid quantity and average price`); return; }
-    if(qty > 0 && !(avg > 0)){ toast(`${a.symbol}: average price is required`); return; }
-    const oldAvg = type === 'crypto' ? a.avgBuyUSDT : a.avgBuy;
-    const same = (x, y) => Math.abs(x - y) <= Math.max(Math.abs(x), Math.abs(y)) * 1e-9;
-    if(same(qty, a.qty) && (qty === 0 || same(avg, oldAvg))) continue;
-    // Keep the position's own purchase rate; a new position uses today's rate
-    const rate = type === 'crypto' ? (a.costUSD > 0 ? a.costBase / a.costUSD : usdtIDR) : 1;
-    const cur  = computePosition(a.trades);
-    adjustments.push([a, type, {
-      id: newId(), date: localDate(), type: 'adjust', notes: 'Edited manually',
-      qty: qty - cur.qty,
-      costUSD: qty * avg - cur.costUSD,
-      costIDR: qty * avg * rate - cur.costIDR,
-    }]);
-  }
-  adjustments.forEach(([a, type, adj]) => applyTrades(a, type, [...a.trades, adj]));
-  setEdit(false);
-  if(adjustments.length) commit('Portfolio saved ✓');
-}
-
 // Persist holdings and refresh everything that depends on them
 function commit(msg){
   const ok = saveS();
@@ -2548,7 +2469,6 @@ let view = 'investments', report = null, reportYear = 'all';
 // Routes: #investments (default), #analytics, #reports, #reports/<name>
 function applyRoute(){
   let [v, r, sym] = location.hash.slice(1).split('/');
-  if(editMode) setEdit(false);
   const wasOpen = !!detailState, before = view + report;
   const target  = v === 'asset' && (r === 'crypto' || r === 'idx') ? S[r].findIndex(a => a.symbol === sym) : -1;
   const kind = r;
@@ -2866,7 +2786,6 @@ const CSV_COLS = ['id','asset_type','symbol','date','side','qty','price','curren
 function countTrades(st = S){ return [...st.crypto, ...st.idx].reduce((n, a) => n + a.trades.length, 0); }
 
 function openDataModal(){
-  if(editMode){ toast('Finish editing first'); return; }
   let last = null;
   try{ last = localStorage.getItem(SKB); }catch(e){}
   document.getElementById('dataInfo').textContent =
@@ -3066,7 +2985,6 @@ function resetData(){
 // ════════════════════════════════════════
 
 function openAddModal(type){
-  if(editMode){ toast('Finish editing first'); return; }
   modalState.assetType = null;
   modalState.assetIdx  = null;
   modalState.priceCurrency = 'USDT';
@@ -3317,7 +3235,6 @@ function setDetailTab(tab){
 }
 
 function openDetail(type, assetIdx){
-  if(editMode) return; // don't open detail in edit mode
   const asset = type === 'crypto' ? S.crypto[assetIdx] : S.idx[assetIdx];
   if(!asset) return;
 
@@ -3810,9 +3727,6 @@ function renderDetailChart(labels, prices, currency){
 }
 
 // ─── EVENTS ───
-document.getElementById('editBtn').addEventListener('click', () => setEdit(!editMode));
-document.getElementById('saveBtn').addEventListener('click', saveEdits);
-document.getElementById('cancelBtn').addEventListener('click', () => setEdit(false));
 document.getElementById('themeBtn').addEventListener('click', toggleTheme);
 document.getElementById('refreshBtn').addEventListener('click', () => {
   fetchUSDTIDR();
@@ -3881,7 +3795,6 @@ document.getElementById('invSearch').addEventListener('input', e => {
 document.getElementById('colList').innerHTML = COLS.map(c =>
   `<label><input type="checkbox" data-col="${c.k}"${ui.cols.includes(c.k) ? ' checked' : ''}> ${c.name || c.l.crypto || c.l}</label>`).join('');
 document.getElementById('colList').addEventListener('change', e => {
-  if(editMode) setEdit(false);
   const k = e.target.dataset.col;
   ui.cols = e.target.checked ? [...ui.cols, k] : ui.cols.filter(x => x !== k);
   applyUI();
@@ -3895,7 +3808,6 @@ document.getElementById('dataModal').addEventListener('click', function(e){
 window.addEventListener('storage', e => {
   if(e.key !== SK && e.key !== null) return;
   S = loadS();
-  if(editMode){ setEdit(false); toast('Portfolio changed in another tab, edit cancelled'); }
   if(!document.getElementById('addModal').hidden) closeAddModal();
   recalc(); buildChartData(); renderDetailTrades();
 });
