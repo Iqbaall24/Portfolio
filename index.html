@@ -5,7 +5,7 @@
 <title>Iqbal Capital Portfolio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="lib/chart-4.4.1.umd.js"></script>
 
 <style>
 /*
@@ -642,6 +642,21 @@ body.detail-open{overflow:hidden;}
 
 .ai-item-sub{font-size:11px;color:var(--fg2);margin-top:2px;}
 
+/* ── SIGN IN & SYNC ── */
+.lock{display:none;min-height:80vh;align-items:center;justify-content:center;padding:24px;}
+body.locked .lock{display:flex;} body.locked :is(.main, .nav){display:none;}
+.lock-box{width:100%;max-width:360px;text-align:center;}
+.lock-box h1{font-size:22px;margin:16px 0 6px;} .lock-box p{color:var(--fg2);font-size:14px;margin-bottom:20px;}
+.logo-lg{width:52px;height:52px;border-radius:13px;margin:0 auto;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#f7931a,#e8590c);}
+.lock .sync-form{display:flex;flex-direction:column;gap:10px;} .lock .sync-form .btn{justify-content:center;padding:10px;}
+.sync-form [name=username]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;}
+#syncOff .sync-form:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px;} #syncOff .modal-hint{grid-column:1/-1;margin:0;}
+.new-key{font-size:17px;font-weight:600;text-align:center;padding:16px 8px;border:1px solid var(--border2);border-radius:10px;margin-bottom:14px;user-select:all;overflow-wrap:anywhere;}
+.sync-msg:empty{display:none;}
+@media(max-width:480px){ .sync-chip{order:9;} }
+.lock-link{margin-top:18px;background:none;border:0;color:var(--fg2);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;}
+.sync-chip{background:none;border:0;font:inherit;font-size:12px;color:var(--fg2);cursor:pointer;padding:6px 4px;} .sync-chip.warn{color:#e08a00;font-weight:600;}
+
 /* ── VIEW OPTIONS ── */
 .rep-export{float:right;}
 .custom-range{display:inline-flex;align-items:center;gap:6px;color:var(--fg2);} .custom-range .e-sm{width:auto;}
@@ -735,12 +750,29 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
   </a>
 </nav>
 
+<!-- SIGN IN -->
+<section class="lock" id="lock">
+  <div class="lock-box">
+    <div class="logo-lg">IC</div>
+    <h1>Private portfolio</h1>
+    <p>Sign in with your access key to open it.</p>
+      <form class="sync-form sign-form">
+        <input type="text" name="username" value="Iqbal Capital" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+        <input type="password" name="key" class="modal-input" placeholder="Access key" autocomplete="current-password" aria-label="Access key" required>
+        <button class="btn btn-primary">Open portfolio</button>
+        <div class="modal-hint sync-msg" role="status"></div>
+      </form>
+    <button class="lock-link" onclick="document.getElementById('importInput').click()">Restore from a backup file</button>
+  </div>
+</section>
+
 <main class="main">
 
   <!-- HEADER -->
   <div class="title-row">
     <div class="ph-title" id="portTitle">Muhammad Iqbal's Portfolio</div>
     <div class="spacer"></div>
+    <button class="sync-chip" id="syncChip" onclick="openDataModal()" hidden></button>
     <button class="btn" id="dataBtn" style="padding:5px 11px;font-size:12px;">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Backup
@@ -919,7 +951,7 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v6.5</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v6.6</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1035,6 +1067,27 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
 </div>
 
 <!-- BACKUP MODAL -->
+<div id="keyModal" class="modal-overlay" hidden>
+  <div class="modal-box">
+    <div class="modal-hdr"><div class="modal-ttl">Save your access key</div></div>
+    <div class="mono new-key" id="newKey"></div>
+    <p style="font-size:13px;line-height:1.5;margin-bottom:16px;">Keep it in a password manager. You need it to open your portfolio on another device or after clearing the browser. It is shown only now and cannot be recovered.</p>
+    <div class="data-row">
+      <button class="btn btn-primary" onclick="copyKey()">Copy key</button>
+      <button class="btn" onclick="if(confirm('Have you saved the key somewhere safe?')) closeKeyModal()">I have saved it</button>
+    </div>
+  </div>
+</div>
+<div id="conflictModal" class="modal-overlay" hidden>
+  <div class="modal-box">
+    <div class="modal-hdr"><div class="modal-ttl">Two different copies</div></div>
+    <p id="conflictText" style="font-size:13px;line-height:1.5;margin-bottom:16px;"></p>
+    <div class="data-row">
+      <button class="btn btn-primary" onclick="resolveConflict(true)">Use GitHub copy</button>
+      <button class="btn" onclick="resolveConflict(false)">Use this browser</button>
+    </div>
+  </div>
+</div>
 <div id="dataModal" class="modal-overlay" hidden>
   <div class="modal-box">
     <div class="modal-hdr">
@@ -1042,6 +1095,27 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
       <button class="modal-close" onclick="closeDataModal()">✕</button>
     </div>
     <div class="modal-hint" id="dataInfo" style="margin-bottom:14px;"></div>
+    <div class="modal-field">
+      <label class="modal-lbl">Private sync</label>
+      <div id="syncOff">
+      <form class="sync-form sign-form" id="signForm">
+        <input type="text" name="username" value="Iqbal Capital" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+        <input type="password" name="key" class="modal-input" placeholder="Access key" autocomplete="current-password" aria-label="Access key" required>
+        <button class="btn btn-primary">Sign in</button>
+        <div class="modal-hint sync-msg" role="status"></div>
+      </form>
+      <form class="sync-form" id="setupForm">
+        <input type="password" name="token" class="modal-input" placeholder="GitHub token (github_pat_…)" autocomplete="off" aria-label="GitHub token" required>
+        <button class="btn">Turn on</button>
+        <div class="modal-hint">First time, or when the token has expired. Saves your trades to GitHub, encrypted.</div>
+        <div class="modal-hint sync-msg" role="status"></div>
+      </form>
+      </div>
+      <div id="syncOn" hidden>
+        <div class="data-row"><button class="btn" onclick="syncNow()">Sync now</button><button class="btn" onclick="signOut()">Sign out</button></div>
+        <div class="modal-hint">Changes are saved to GitHub, encrypted. Sign out on devices you no longer use.</div>
+      </div>
+    </div>
     <div class="modal-field">
       <label class="modal-lbl">Export</label>
       <div class="data-row">
@@ -1161,7 +1235,7 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v6.5
+// IQBAL CAPITAL PORTFOLIO TRACKER v6.6
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1172,7 +1246,8 @@ const SCHEMA = 2;
 
 // ─── DEFAULTS ───
 // Asset list only. Never put real quantities, prices or costs here: this file
-// is public. Holdings live in the browser (localStorage) and in backup files.
+// is public. Holdings live in the browser (localStorage), in backup files and in
+// an encrypted file on GitHub (see PRIVATE SYNC).
 const DEFAULT_RATE = 16200; // USDT/IDR, used only until the live rate loads
 const DEF = {
   crypto: [
@@ -1388,30 +1463,44 @@ function migrateAsset(old, type){
   return trades;
 }
 
+let loadFailed = false; // saved data exists but this version cannot read it
+function parseState(raw){
+  const s = blankState(), old = raw.v !== SCHEMA;
+  ['crypto','idx'].forEach(type => {
+    s[type].forEach(a => {
+      const saved = (raw[type] || []).find(x => x && x.symbol === a.symbol);
+      if(!saved) return;
+      a.trades = old ? migrateAsset(saved, type) : saved.trades.map(t => cleanTrade(t, type));
+      recalcAssetFromTrades(a, type);
+    });
+  });
+  return s;
+}
 function loadS(){
-  const s = blankState();
   const text = (() => { try{ return localStorage.getItem(SK); }catch(e){ return null; } })();
-  if(!text) return s;
+  // An older cached page may have failed to read newer trades, set them aside
+  // and saved an empty portfolio. Bring them back.
+  const rescue = () => {
+    try{
+      const st = parseState(JSON.parse(localStorage.getItem(SK+'_unreadable')));
+      if(countTrades(st)){ localStorage.removeItem(SK+'_unreadable'); return st; }
+    }catch(e){}
+    return null;
+  };
+  if(!text) return rescue() || blankState();
   try{
     const raw = JSON.parse(text);
-    const old = raw.v !== SCHEMA;
-    if(old) localStorage.setItem(SK+'_before_v2', text);
-    ['crypto','idx'].forEach(type => {
-      s[type].forEach(a => {
-        const saved = (raw[type] || []).find(x => x && x.symbol === a.symbol);
-        if(!saved) return;
-        a.trades = old ? migrateAsset(saved, type) : saved.trades.map(t => cleanTrade(t, type));
-        recalcAssetFromTrades(a, type);
-      });
-    });
-    return s;
+    if(raw.v !== SCHEMA) localStorage.setItem(SK+'_before_v2', text);
+    const st = parseState(raw);
+    loadFailed = false;
+    return countTrades(st) ? st : rescue() || st;
   }catch(e){
     // Unreadable data: keep a copy, because the next save overwrites it
     try{ localStorage.setItem(SK+'_unreadable', text); }catch(_){}
+    loadFailed = true;
     return blankState();
   }
 }
-
 function tradesOnly(list){ return list.map(a => ({symbol: a.symbol, trades: a.trades})); }
 function saveS(){
   try{
@@ -1650,7 +1739,7 @@ async function fetchCryptoData(){
         const sym = activeSyms.find(s => cgIdMap[s] === coin.id);
         if(!sym) return;
         if(coin.market_cap && coin.market_cap > 0) cryptoMarketCaps[sym] = coin.market_cap;
-        if(coin.image) cryptoLogos[sym] = coin.image;
+        if(/^https:\/\/[\w./?=&%-]+$/.test(coin.image)) cryptoLogos[sym] = coin.image;
       });
       renderTables();
     }
@@ -2436,9 +2525,240 @@ function initChart(){
   });
 }
 
+// ─── PRIVATE SYNC ───
+// This page and its repository are public, the holdings are not. They are saved
+// to the portfolio-data branch encrypted (AES-256-GCM) with the owner's access
+// key, which is never uploaded. Anyone can download that file, now and later, so
+// the key is always generated here (100 random bits) and never chosen by hand.
+// The GitHub token that allows saving sits inside the encrypted file, so another
+// device only needs the access key.
+const SKG = 'iqbal_pf_sync'; // {key, salt, token, sha, dirty}; key = derived AES key
+const DATA_API    = 'https://api.github.com/repos/Iqbaall24/Portfolio';
+const DATA_BRANCH = 'portfolio-data';
+const DATA_FILE   = DATA_API + '/contents/vault.json';
+const KDF_ROUNDS  = 600000;
+let sync = (() => { try{ return JSON.parse(localStorage.getItem(SKG)); }catch(e){ return null; } })();
+let syncState = '', syncBusy = null, syncTimer = 0, edits = 0;
+
+const stateText = st => JSON.stringify({v: SCHEMA,
+  crypto: tradesOnly(st.crypto).filter(a => a.trades.length), idx: tradesOnly(st.idx).filter(a => a.trades.length)});
+const toB64   = bytes => { let s = ''; for(const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
+const utf8 = s => new TextEncoder().encode(s), text8 = b => new TextDecoder().decode(b);
+const random = n => crypto.getRandomValues(new Uint8Array(n));
+const KEY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 characters, no I O 0 1
+const newAccessKey = () => Array.from(random(20), b => KEY_CHARS[b % 32]).join('').match(/.{5}/g).join('-');
+const cleanKey = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+async function deriveKey(accessKey, salt){
+  const base = await crypto.subtle.importKey('raw', utf8(cleanKey(accessKey)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: fromB64(salt), iterations: KDF_ROUNDS}, base, 256);
+  return toB64(new Uint8Array(bits));
+}
+const aesKey = key => crypto.subtle.importKey('raw', fromB64(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal({key, salt, token}, text){
+  const iv = random(12);
+  let plain = JSON.stringify({token, state: JSON.parse(text)});
+  plain = plain.padEnd(Math.ceil(plain.length / 32768) * 32768); // hides how many trades there are
+  const data = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await aesKey(key), utf8(plain));
+  return JSON.stringify({v: 1, salt, iv: toB64(iv), data: toB64(new Uint8Array(data))});
+}
+async function unseal(vault, key){
+  const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: fromB64(vault.iv)}, await aesKey(key), fromB64(vault.data));
+  return JSON.parse(text8(plain));
+}
+
+function saveSync(){
+  try{ sync ? localStorage.setItem(SKG, JSON.stringify(sync)) : localStorage.removeItem(SKG); }catch(e){}
+}
+async function gh(url, token, method = 'GET', body){
+  const r = await fetch(url, {method, cache: 'no-store', signal: AbortSignal.timeout(15000),
+    headers: {Accept: 'application/vnd.github+json', ...(token ? {Authorization: 'Bearer ' + token} : {})},
+    body: body && JSON.stringify(body)});
+  if(!r.ok) throw Object.assign(new Error('GitHub answered ' + r.status), {status: r.status});
+  return r.json();
+}
+// The encrypted file as {sha, vault}, or null when there is none. Needs no token.
+async function readVault(token){
+  let f;
+  try{ f = await gh(DATA_FILE + '?ref=' + DATA_BRANCH, token); }catch(e){ if(e.status === 404) return null; throw e; }
+  return {sha: f.sha, vault: JSON.parse(text8(fromB64(f.content)))};
+}
+// The saved copy as {sha, st, text}, or null when nothing has been saved yet
+async function readRemote(){
+  let f, expired = false;
+  try{ f = await readVault(sync.token); }
+  catch(e){ if(e.status !== 401) throw e; expired = true; f = await readVault(); } // reading works without a token
+  if(!f){ if(expired) throw Object.assign(new Error('expired'), {status: 401}); return null; }
+  if(f.vault.salt !== sync.salt) throw Object.assign(new Error('new key'), {rekeyed: true});
+  const {token, state} = await unseal(f.vault, sync.key);
+  const st = parseState(state);
+  // Another device may already have saved a new token
+  if(expired && !sync.fresh && token !== sync.token){ sync.token = token; saveSync(); expired = false; }
+  return {sha: f.sha, st, token, expired, text: stateText(st)};
+}
+function setSyncState(s){
+  syncState = s;
+  const chip = document.getElementById('syncChip');
+  chip.hidden = !sync && !countTrades();
+  chip.textContent = !sync ? 'Not synced' : {ok: 'Synced ✓', busy: 'Syncing…', offline: 'Offline, saved here',
+    expired: 'Token expired', rekeyed: 'Sign in again', conflict: 'Choose a copy', failed: 'Sync failed'}[s] || 'Syncing…';
+  chip.classList.toggle('warn', !sync || ['expired','rekeyed','conflict','failed'].includes(s));
+  document.body.classList.toggle('locked', !sync && !countTrades() && !loadFailed);
+}
+function adopt(remote){
+  S = remote.st; loadFailed = false;
+  sync.sha = remote.sha; sync.dirty = false; saveS();
+  if(!sync.fresh) sync.token = remote.token;
+  saveSync();
+  if(!document.getElementById('addModal').hidden) closeAddModal();
+  recalc(); buildChartData();
+  if(detailState) renderDetailTrades();
+}
+async function push(){
+  const at = edits, text = stateText(S);
+  const file = await seal(sync, text);
+  const r = await gh(DATA_FILE, sync.token, 'PUT',
+    {message: 'Save', branch: DATA_BRANCH, content: toB64(utf8(file)), ...(sync.sha ? {sha: sync.sha} : {})});
+  sync.sha = r.content.sha;
+  sync.dirty = at !== edits; sync.fresh = false;
+  saveSync();
+}
+// Brings this browser and GitHub together. If both changed, the owner chooses.
+function syncNow(){
+  if(!sync) return Promise.resolve();
+  return syncBusy ??= (async () => {
+    setSyncState('busy');
+    try{
+      for(let round = 0; round < 3; round++){
+        const remote = await readRemote();
+        const here = countTrades() > 0, same = remote && remote.text === stateText(S);
+        if(same){
+          sync.sha = remote.sha; sync.dirty = false;
+          if(!sync.fresh) sync.token = remote.token;
+          saveSync();
+        }
+        else if(!remote){ sync.sha = null; if(here || sync.dirty) await push(); }
+        else if(remote.sha === sync.sha && sync.dirty){
+          try{ await push(); }catch(e){ if(e.status === 409 || e.status === 422) continue; throw e; }
+        }
+        else if(!sync.dirty && (sync.sha || !here)) adopt(remote);
+        else { askConflict(remote); return; }
+        if(sync.fresh && !sync.dirty) await push(); // hand the new token to the other devices
+        if(remote?.expired && !sync.fresh && remote.token === sync.token) throw Object.assign(new Error('expired'), {status: 401});
+        if(!sync.dirty) break;
+      }
+      setSyncState(sync.dirty ? 'failed' : 'ok');
+    }catch(e){
+      setSyncState(e.rekeyed ? 'rekeyed' : e.status === 401 ? 'expired' : e instanceof TypeError || e.name === 'TimeoutError' ? 'offline' : 'failed');
+    }
+  })().finally(() => { syncBusy = null; });
+}
+let conflict = null;
+function askConflict(remote){
+  conflict = remote;
+  setSyncState('conflict');
+  document.getElementById('conflictText').textContent =
+    `This browser has ${countTrades()} trades and your GitHub copy has ${countTrades(remote.st)}. They are not the same. Which one is right? The other copy is replaced.`;
+  document.getElementById('conflictModal').hidden = false;
+}
+function resolveConflict(useGitHub){
+  document.getElementById('conflictModal').hidden = true;
+  if(!conflict) return;
+  if(useGitHub){
+    try{ localStorage.setItem(SK+'_replaced', stateText(S)); }catch(e){}
+    adopt(conflict); syncNow();
+  } else { sync.sha = conflict.sha; sync.dirty = true; saveSync(); syncNow(); }
+  conflict = null;
+}
+function changed(){ // call after every edit
+  edits++;
+  if(!sync){ setSyncState(''); return; }
+  sync.dirty = true; saveSync(); setSyncState('busy');
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 600);
+}
+// Runs a sign-in form: shows progress, and any failure in plain words
+async function runForm(e, work){
+  e.preventDefault();
+  const form = e.target, msg = form.querySelector('.sync-msg'), btn = form.querySelector('button');
+  btn.disabled = true; msg.textContent = 'Checking…';
+  try{ await work(form); msg.textContent = ''; form.reset(); }
+  catch(err){
+    msg.textContent = err.say || (err.name === 'OperationError' ? 'Wrong access key.'
+      : err.status === 401 ? 'GitHub does not accept this token. It may be wrong or expired.'
+      : err.status === 403 || err.status === 404 ? 'GitHub refused. The token needs the Portfolio repository, with Contents: Read and write.'
+      : err.status ? err.message : 'Could not reach GitHub. Check your connection and try again.');
+  }finally{ btn.disabled = false; }
+}
+const stop = say => { throw Object.assign(new Error(say), {say}); };
+
+// Any device: the access key opens the encrypted file
+const signIn = e => runForm(e, async form => {
+  const typed = form.key.value;
+  if(cleanKey(typed).length !== 20) stop('The access key has 20 letters and numbers.');
+  const f = await readVault().catch(err => err.status === 403 || err.status === 429 ? stop('Too many tries from this connection. Wait an hour.') : Promise.reject(err));
+  if(!f) stop('Nothing is saved on GitHub yet. Turn on sync first, on the device that has your trades.');
+  const key = await deriveKey(typed, f.vault.salt);
+  const {token} = await unseal(f.vault, key);
+  sync = {key, salt: f.vault.salt, token, sha: null, dirty: false}; saveSync();
+  closeDataModal();
+  await syncNow();
+  if(syncState === 'ok') toast('Signed in ✓', 'ok');
+});
+
+// Once, on the device that has the trades: makes the access key and the file.
+// Later it only replaces an expired token.
+const setUp = e => runForm(e, async form => {
+  const token = form.token.value.trim();
+  if(!/^github_pat_\w{20,}$/.test(token)) stop('The token starts with github_pat_. Copy all of it.');
+  const repo = await gh(DATA_API, token);
+  if(!repo.permissions?.push) throw Object.assign(new Error('read only'), {status: 403});
+  if(sync && syncState !== 'rekeyed'){
+    sync.token = token; sync.fresh = true; saveSync();
+    closeDataModal(); await syncNow();
+    return;
+  }
+  const f = await readVault(token);
+  if(f && !confirm(`GitHub already has a saved portfolio. If you have its access key, choose Cancel and sign in with it. Replace it with the ${countTrades()} trades in this browser and a new key?`)) stop('Nothing was changed.');
+  if(!f) await createBranch(token);
+  const accessKey = newAccessKey(), salt = toB64(random(16));
+  const next = {key: await deriveKey(accessKey, salt), salt, token, sha: f?.sha || null, dirty: true};
+  sync = next;
+  try{ await push(); }catch(err){ sync = null; saveSync(); throw err; }
+  setSyncState('ok');
+  closeDataModal();
+  document.getElementById('newKey').textContent = accessKey;
+  document.getElementById('keyModal').hidden = false;
+});
+// A branch of its own with no site files in it. It may exist already.
+async function createBranch(token){
+  try{ await gh(DATA_API + '/git/ref/heads/' + DATA_BRANCH, token); return; }catch(e){ if(e.status !== 404) throw e; }
+  const tree   = await gh(DATA_API + '/git/trees', token, 'POST', {tree: [{path: 'README.md', mode: '100644', type: 'blob', content: 'Encrypted data for the portfolio page.\n'}]});
+  const commit = await gh(DATA_API + '/git/commits', token, 'POST', {message: 'Start', tree: tree.sha, parents: []});
+  await gh(DATA_API + '/git/refs', token, 'POST', {ref: 'refs/heads/' + DATA_BRANCH, sha: commit.sha});
+}
+function closeKeyModal(){
+  document.getElementById('keyModal').hidden = true;
+  document.getElementById('newKey').textContent = '';
+}
+function copyKey(){
+  navigator.clipboard.writeText(document.getElementById('newKey').textContent)
+    .then(() => toast('Copied ✓', 'ok'), () => toast('Could not copy. Select the key and copy it.'));
+}
+async function signOut(){
+  if(sync.dirty) await syncNow();
+  if(!confirm(sync.dirty ? 'The latest changes are NOT on GitHub yet. Sign out and delete them from this browser?'
+    : 'Sign out? Your trades are removed from this browser and stay encrypted on GitHub. You need your access key to sign in again.')) return;
+  clearTimeout(syncTimer);
+  try{ Object.keys(localStorage).filter(k => k.startsWith(SK) || k === SKG).forEach(k => localStorage.removeItem(k)); }catch(e){}
+  location.hash = '';
+  location.reload();
+}
+
 // Persist holdings and refresh everything that depends on them
 function commit(msg){
   const ok = saveS();
+  changed();
   recalc();
   buildChartData();
   if(detailState) renderDetailTrades();
@@ -2789,8 +3109,11 @@ function openDataModal(){
   let last = null;
   try{ last = localStorage.getItem(SKB); }catch(e){}
   document.getElementById('dataInfo').textContent =
-    `${countTrades()} trades stored in this browser only. Last JSON backup: `
+    `${countTrades()} trades ${sync ? 'stored in this browser and encrypted on GitHub' : 'stored in this browser only'}. Last JSON backup: `
     + (last ? new Date(last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}) : 'never') + '.';
+  document.getElementById('syncOff').hidden  = !!sync && syncState !== 'expired' && syncState !== 'rekeyed';
+  document.getElementById('signForm').hidden = !!sync && syncState !== 'rekeyed';
+  document.getElementById('syncOn').hidden   = !sync;
   document.getElementById('dataModal').hidden = false;
 }
 function closeDataModal(){ document.getElementById('dataModal').hidden = true; }
@@ -2973,7 +3296,8 @@ async function importFile(input){
 }
 
 function resetData(){
-  if(!confirm(`Delete all ${countTrades()} trades from this browser? This cannot be undone unless you have a backup.`)) return;
+  if(!confirm(sync ? `Delete all ${countTrades()} trades here and in your GitHub copy?`
+    : `Delete all ${countTrades()} trades from this browser? This cannot be undone unless you have a backup.`)) return;
   S = blankState();
   try{ [SK+'_before_v2', SK+'_unreadable'].forEach(k => localStorage.removeItem(k)); }catch(e){}
   closeDataModal();
@@ -3806,6 +4130,11 @@ document.getElementById('dataModal').addEventListener('click', function(e){
 });
 // Trades changed in another tab: pick them up so this tab cannot overwrite them
 window.addEventListener('storage', e => {
+  if(e.key === SKG || e.key === null){
+    const had = !!sync;
+    try{ sync = JSON.parse(localStorage.getItem(SKG)); }catch(err){ sync = null; }
+    if(had && !sync){ location.reload(); return; }
+  }
   if(e.key !== SK && e.key !== null) return;
   S = loadS();
   if(!document.getElementById('addModal').hidden) closeAddModal();
@@ -3847,7 +4176,8 @@ function initClock(){
     }
   }catch(e){}
   updateThemeBtn();
-  saveS(); // stores the migrated format once
+  if(!loadFailed) saveS(); // stores the migrated format once
+  navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear it
 
   // Tables, trades and backup must keep working if the chart library is blocked
   try{ initChart(); }catch(e){ document.getElementById('chartMsg').textContent = 'Chart library failed to load'; }
@@ -3855,6 +4185,12 @@ function initClock(){
   applyUI();
   applyRoute();
   initClock();
+  setSyncState('');
+  document.querySelectorAll('.sign-form').forEach(f => f.addEventListener('submit', signIn));
+  document.getElementById('setupForm').addEventListener('submit', setUp);
+  syncNow();
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) syncNow(); });
+  window.addEventListener('online', syncNow);
 
   // Fetch rates
   fetchUSDTIDR();
