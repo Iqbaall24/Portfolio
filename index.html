@@ -956,7 +956,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.2</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.3</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1214,7 +1214,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v8.2
+// IQBAL CAPITAL PORTFOLIO TRACKER v8.3
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1517,7 +1517,7 @@ let idxPrices  = {...(cache.idxPrices || {})};
 let idxChanges = {...(cache.idxChanges || {})}; // SYM -> {pct, amt, day}
 let idxShares  = {...(cache.idxShares || {})};  // SYM -> shares outstanding
 
-let cryptoMarketCaps = {};
+let cryptoSupply = {}; // SYM -> coins in circulation
 let cryptoLogos = {...(cache.cryptoLogos || {})};
 let livePriceChanges = {}; // % change since 00:00 UTC per symbol
 let logoStatus = {};       // url -> 'fail'
@@ -1546,9 +1546,9 @@ function applyUI(){
   renderTables();
 }
 
-// Crypto in USD. IDX in IDR: shares outstanding x latest price, so it moves with the price.
+// Crypto in USD, IDX in IDR: units outstanding x latest price, so it moves with the price.
 function marketCap(a, type){
-  return (type === 'crypto' ? cryptoMarketCaps[a.symbol] : idxShares[a.symbol] * idxPrices[a.symbol]) || null;
+  return (type === 'crypto' ? cryptoSupply[a.symbol] * livePrices[a.symbol] : idxShares[a.symbol] * idxPrices[a.symbol]) || null;
 }
 // Rows of one market in display order, without closed positions if hidden.
 // Edit mode always lists everything, because any row can be edited.
@@ -1720,7 +1720,7 @@ async function fetchCryptoData(){
         // Match back to our symbol
         const sym = activeSyms.find(s => cgIdMap[s] === coin.id);
         if(!sym) return;
-        if(coin.market_cap && coin.market_cap > 0) cryptoMarketCaps[sym] = coin.market_cap;
+        if(coin.market_cap > 0 && coin.current_price > 0) cryptoSupply[sym] = coin.market_cap / coin.current_price;
         if(/^https:\/\/[\w./?=&%-]+$/.test(coin.image)) cryptoLogos[sym] = coin.image;
       });
       saveCache();
@@ -1810,6 +1810,7 @@ async function yahooDaily(sym, query){
 }
 
 async function fetchIDXData(){
+  idxAsked = Date.now();
   setIDXStatus('IDX · Updating…');
   let okCount = 0;
   readIDXFile().then(({symbols}) => {
@@ -1938,8 +1939,12 @@ function connectWebSocket(){
 // A connection can go silent without closing (sleep, a phone in a pocket, some
 // networks). Without ticks, ask for prices every 5 s and reconnect after 20 s.
 const priceAge = () => priceTime ? Date.now() - priceTime : Infinity;
+let openDay = new Date().getUTCDay(), idxAsked = 0;
 async function watchPrices(){
-  if(document.hidden || Date.now() - lastTick < 10000) return;
+  if(document.hidden) return;
+  if(openDay !== new Date().getUTCDay()){ openDay = new Date().getUTCDay(); newsDays = {}; fetchDayOpen(); } // 07:00 WIB: a new day starts
+  if(Date.now() - idxAsked > 90000){ fetchIDXData(); fetchUSDTIDR(); } // the tab was asleep
+  if(Date.now() - lastTick < 10000) return;
   if(Date.now() - Math.max(wsSince, lastTick) > 20000){
     if(lastTick < wsSince) STREAMS.reverse();
     connectWebSocket();
@@ -2023,7 +2028,7 @@ function recalc(){
   }
   renderTables();
   renderView();
-  if(detailState) renderDetailStats(detailState.type, S[detailState.type][detailState.idx]);
+  if(detailState){ renderDetailStats(detailState.type, S[detailState.type][detailState.idx]); renderDetailLive(); }
 }
 
 // ─── UPDATE PORTFOLIO BANNER (crypto + IDX) ───
@@ -2834,6 +2839,12 @@ async function loadNews(force){
   }
   if(view === 'news') renderNews();
 }
+let homeAsked = 0;
+async function loadNewsHome(){ // an entry opened by its own link still needs the newest brief's model
+  if(Date.now() - homeAsked < 30000) return;
+  homeAsked = Date.now();
+  try{ const got = await api('GET', undefined, '/api/news'); newsHome ||= got; if(view === 'news') renderNews(); }catch(e){}
+}
 const tone = t => ['up','down','mid'].includes(t) ? ' t-' + t : '';
 const MARKS = {F: 'Fact', A: 'Analysis', S: 'Speculation', O: 'Opinion'};
 function inlineText(s){
@@ -2847,15 +2858,17 @@ function prose(s){
     .map(l => l.startsWith('## ') ? `<h3>${inlineText(l.slice(3))}</h3>` : l.startsWith('- ') ? `<p class="li">${inlineText(l.slice(2))}</p>` : `<p>${inlineText(l)}</p>`).join('');
 }
 const arr = x => Array.isArray(x) ? x.filter(Boolean) : [];
+// Bull, range or bear: marks a probability so liveScenario can move it
+const caseOf = l => (String(l).match(/^(bull|range|base|bear)/i) || [])[1]?.toLowerCase().replace('base', 'range') || '';
 const NEWS_BLOCKS = {
   text:  b => `<div class="n-card${tone(b.tone)}">${prose(b.text)}</div>`,
   stats: b => `<div class="n-grid n-stats">${arr(b.items).map(i => `<div class="n-card"><div class="n-lbl">${inlineText(i.label)}</div>
     <div class="n-val${tone(i.tone)}">${inlineText(i.value)}</div><div class="n-note">${prose(i.note)}</div></div>`).join('')}</div>`,
   bars:  b => `<div class="n-card">${arr(b.items).map(i => { const pct = Math.max(0, Math.min(100, +i.pct || 0));
-    return `<div class="n-bar${tone(i.tone)}"><div class="n-bar-top"><strong>${inlineText(i.label)}</strong><b>${pct}%</b></div>
+    return `<div class="n-bar${tone(i.tone)}" data-case="${caseOf(i.label)}" data-was="${pct}"><div class="n-bar-top"><strong>${inlineText(i.label)}</strong><span><b>${pct}%</b> <small class="n-note"></small></span></div>
     <div class="n-track"><i style="width:${pct}%"></i></div><div class="n-note">${prose(i.text)}</div></div>`; }).join('')}</div>`,
   cards: b => `<div class="n-grid n-cards">${arr(b.items).map(i => `<div class="n-card">
-    <div class="n-head"><strong>${inlineText(i.title)}</strong>${i.badge ? `<span class="n-badge${tone(i.tone)}">${inlineText(i.badge)}</span>` : ''}</div>
+    <div class="n-head"><strong>${inlineText(i.title)}</strong>${i.badge ? `<span class="n-badge${tone(i.tone)}"${/^\d+%$/.test(i.badge) && caseOf(i.title) ? ` data-case="${caseOf(i.title)}" data-was="${parseInt(i.badge)}"` : ''}>${inlineText(i.badge)}</span>` : ''}</div>
     ${i.value ? `<div class="n-val${tone(i.tone)}">${inlineText(i.value)}</div>` : ''}
     ${arr(i.rows).map(r => `<div class="n-row"><span>${inlineText(r[0])}</span><span class="${tone(r[2])}">${prose(r[1])}</span></div>`).join('')}
     ${prose(i.text)}</div>`).join('')}</div>`,
@@ -2881,7 +2894,7 @@ function newsHTML(){
     const back = '<a class="btn rep-back" href="#news">← All news</a>';
     if(!e) return back + emptyHTML(newsError || 'Loading…');
     if(e.missing) return back + emptyHTML('This entry no longer exists.');
-    return `${back}${note}<div class="n-top"><h1>${esc(e.title)}</h1><p>${newsMeta(e)}</p></div>
+    return `${back}${note}<div class="n-top"><h1>${esc(e.title)}</h1><p>${newsMeta(e)}</p></div><div id="newsNow"></div>
       ${e.body ? arr(e.body.blocks).map(newsBlock).join('') : emptyHTML('This entry could not be read.')}`;
   }
   if(!newsHome) return emptyHTML(newsError || 'Loading news…');
@@ -2955,19 +2968,57 @@ function newsTrigger(n, p){
   if(p > n.bullTrigger)  return `Bullish trigger touched (above ${fUSD(n.bullTrigger)}). A daily close with volume confirms it.`;
   return n.bearTrigger && n.bullTrigger ? `Inside ${fUSD(n.bearTrigger)} to ${fUSD(n.bullTrigger)}. No trigger touched.` : '';
 }
+// The newest brief's probabilities at the live price, or null while something is missing
+function liveScenario(){
+  const n = newsHome?.brief?.body?.live, p = n && livePrices[n.symbol], now = p > 0 ? liveIndicators(n.symbol, p) : null;
+  if(!now || !n.probs || !(arr(n.curve).length > 1 && n.ma9 && n.ma21 && n.rsi != null && n.change != null)) return null;
+  const s = newsScore(now, n.curve);
+  return {s, pr: newsProbs(n, p, s.score - newsScore(n, n.curve).score)};
+}
+const liveStat = (lbl, val, sub) => `<div class="metric"><div class="m-lbl">${lbl}</div><div class="m-val">${val}</div><div class="m-sub">${sub}</div></div>`;
+function liveStatus(){
+  const late = priceAge() > 30000;
+  return `<p class="n-status"><i class="dot${late ? '' : ' pulse'}"></i>${late ? 'Prices delayed, last update' : 'Live, updated'} ${newsTime(priceTime || Date.now(), true)}</p>`;
+}
+// An open entry: live prices of what it is about, and its bull/range/bear moved to now.
+// Changed in place, so a selection or an opened section stays as it is.
+function renderEntryLive(e){
+  const words = String(e.topic).split(/[^A-Za-z]+/), symbol = newsHome?.brief?.body?.live?.symbol;
+  const coins = CRYPTO_SYMS.filter(x => words.includes(x) && livePrices[x] > 0), stocks = Object.keys(IDX_TICKERS).filter(x => words.includes(x) && idxPrices[x] > 0);
+  const chg = v => v == null ? '' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${fPct(v)}</span> `;
+  setHTML('newsNow', coins.length || stocks.length ? `${coins.length ? liveStatus() : ''}<div class="metrics quad n-live">${
+    coins.map(x => liveStat(x + ' now', fUSD(livePrices[x]), chg(livePriceChanges[x]) + 'today, since 07:00 WIB')).join('')}${
+    stocks.map(x => liveStat(x + ' now', fInt(idxPrices[x]), chg(idxChanges[x]?.pct) + (isIDXMarketOpen() ? 'today, 10+ min delay' : 'last trading day'))).join('')}</div>` : '');
+  const follows = !!symbol && words.includes(symbol), pr = follows ? liveScenario()?.pr : null;
+  document.querySelectorAll('#view-news .n-sec, #view-news .n-fold').forEach(sec => {
+    const marks = [...sec.querySelectorAll('[data-case]')].filter(x => x.dataset.case);
+    if(new Set(marks.map(x => x.dataset.case)).size < 3) return;
+    marks.forEach(el => {
+      const bar = el.classList.contains('n-bar'), v = pr ? pr[el.dataset.case] : el.dataset.was;
+      (bar ? el.querySelector('b') : el).textContent = v + '%';
+      if(!bar) return;
+      el.querySelector('.n-track i').style.width = v + '%';
+      el.querySelector('small').textContent = pr ? `published ${el.dataset.was}%` : '';
+    });
+    let p = sec.querySelector('.n-moves');
+    if(!p){ p = document.createElement('p'); p.className = 'n-foot n-moves'; sec.append(p); }
+    p.textContent = pr ? `Live: moves with the ${symbol} price, using the model of the newest brief (${newsDay(newsHome.brief.published_at)}). The written analysis stays as published.`
+      : follows ? 'Published figures. Live ones appear once prices load.' : 'Fixed figures from the analysis. They depend on events or a valuation, not on a live price.';
+  });
+}
 function newsLiveHTML(){
   const n = newsHome?.brief?.body?.live, p = n && livePrices[n.symbol];
   if(!(p > 0)) return '';
-  const stat = (lbl, val, sub) => `<div class="metric"><div class="m-lbl">${lbl}</div><div class="m-val">${val}</div><div class="m-sub">${sub}</div></div>`;
+  const stat = liveStat;
   const col = v => `<span class="${v >= 0 ? 'pos' : 'neg'}">`, away = v => { const d = (p/v - 1)*100; return `${col(d)}${fPct(d)}</span>`; };
   const row = (a, b) => `<div class="n-row"><span>${a}</span><span><p>${b}</p></span></div>`;
   const now = liveIndicators(n.symbol, p);
   const top = [stat(esc(n.symbol) + ' now', fUSD(p), now ? `${col(now.change)}${fPct(now.change*100)}</span> today, since 07:00 WIB` : 'Live price · Binance'),
     ...[['Since the brief', n.close], ['From all-time high', n.ath], ['From cycle low', n.low]].map(([l, v]) => v > 0 ? stat(l, away(v), 'from ' + fUSD(v)) : '')].join('');
   const levels = arr(n.levels).filter(l => l[1] > 0).sort((a, b) => b[1] - a[1]);
-  const cards = [];
-  if(now && n.probs && arr(n.curve).length > 1 && n.ma9 && n.ma21 && n.rsi != null && n.change != null){
-    const s = newsScore(now, n.curve), base = newsScore(n, n.curve).score, pr = newsProbs(n, p, s.score - base);
+  const cards = [], sc = liveScenario();
+  if(sc){
+    const {s, pr} = sc;
     const rows = [['Bullish', pr.bull, n.probs.bull, 'up'], ['Range', pr.range, n.probs.range, 'mid'], ['Bearish', pr.bear, n.probs.bear, 'down']];
     const lead = rows.reduce((a, b) => b[1] > a[1] ? b : a);
     cards.push(`<div class="n-card"><div class="n-head"><strong>Scenario now</strong><span class="n-badge t-${lead[3]}">${lead[0]}</span></div>
@@ -2984,15 +3035,14 @@ function newsLiveHTML(){
       ${row('MA9', `${fUSD(now.ma9)} ${away(now.ma9)}`)}${row('MA21', `${fUSD(now.ma21)} ${away(now.ma21)}`)}${row('RSI 14', now.rsi.toFixed(1))}
       ${row('MACD histogram', `${col(now.hist)}${now.hist >= 0 ? '+' : '−'}${fInt(Math.abs(now.hist))}</span>`)}
       <p class="n-note">Percentages: price against each average.</p></div>`);
-  const late = priceAge() > 30000;
-  const status = `<p class="n-status"><i class="dot${late ? '' : ' pulse'}"></i>${late ? 'Prices delayed, last update' : 'Live, updated'} ${newsTime(priceTime || Date.now(), true)}</p>`;
-  return `${status}<div class="metrics quad n-live">${top}</div><div class="n-grid n-duo">${cards.join('')}</div>`;
+  return `${liveStatus()}<div class="metrics quad n-live">${top}</div><div class="n-grid n-duo">${cards.join('')}</div>`;
 }
 function renderNews(){
   const html = newsHTML(), n = newsHome?.brief?.body?.live;
-  if(viewHTML['view-news'] !== html){ setHTML('view-news', html); delete viewHTML.newsLive; }
-  if(!document.getElementById('newsLive')) return;
+  if(viewHTML['view-news'] !== html){ setHTML('view-news', html); delete viewHTML.newsLive; delete viewHTML.newsNow; }
   if(/^[A-Z]{2,6}$/.test(n?.symbol || '')) loadNewsDays(n.symbol);
+  if(document.getElementById('newsNow')){ renderEntryLive(newsEntry); if(!newsHome) loadNewsHome(); }
+  if(!document.getElementById('newsLive')) return;
   setHTML('newsLive', newsLiveHTML());
 }
 setInterval(() => { if(view === 'news' && !document.hidden) loadNews(true); }, 300000);
@@ -3788,6 +3838,7 @@ function openDetail(type, assetIdx){
 
   detailState = { type, idx: assetIdx };
   const seq = ++detailSeq;
+  detailBars = {};
 
   // Logo, or a coloured icon with the symbol
   const logoEl = document.getElementById('dLogo');
@@ -3840,15 +3891,17 @@ function openDetail(type, assetIdx){
   msgEl.hidden  = false;
   wrapEl.hidden = true;
 
-  fetchDetailChart(type, asset, firstDate).then(({labels, prices, currency}) => {
+  fetchDetailChart(type, asset, firstDate).then(({bars, currency}) => {
     if(seq !== detailSeq) return;
-    if(!labels || !prices || !prices.length){
+    if(!bars?.length){
       msgEl.textContent = 'Chart data unavailable';
       return;
     }
     msgEl.hidden  = true;
     wrapEl.hidden = false;
-    renderDetailChart(labels, prices, currency);
+    detailBars.chart = bars;
+    const live = withLive(type, asset.symbol, bars);
+    renderDetailChart(live.map(b => dayLabel(b[0])), live.map(b => b[1]), currency);
     fitChart(detailChartInst);
   }).catch(() => {
     if(seq !== detailSeq) return;
@@ -4034,173 +4087,146 @@ async function fetchDetailChart(type, asset, firstDate){
       limit = Math.min(1000, Math.max(10, days));
     }
 
-    const r = await binance(`/api/v3/klines?symbol=${sym}&interval=1d&limit=${limit}`);
-    if(!r.ok) return {};
-    const data = await r.json();
-    const labels = data.map(d => dayLabel(d[0]));
-    const prices = data.map(d => parseFloat(d[4])); // close price
-    return {labels, prices, currency:'USDT'};
+    return {bars: (await binKlines(sym, '1d', limit)).map(d => [d[0], parseFloat(d[4])]), currency:'USDT'};
   } else {
     const from = firstDate ? Math.min(new Date(firstDate).getTime() - 5*86400000, Date.now() - 10*86400000)
                            : Date.now() - 30*86400000;
     const {bars} = await yahooDaily(asset.symbol,
       `period1=${Math.floor(from/1000)}&period2=${Math.floor(Date.now()/1000)}`);
-    const labels = bars.map(b => dayLabel(b[0]));
-    return {labels, prices: bars.map(b => b[1]), currency:'IDR'};
+    return {bars, currency:'IDR'};
   }
 }
 
-// ─── AI PRICE ANALYSIS — local RSI / MACD / EMA (no CORS dependency) ───
+// Daily closes [[ms, close], ...] with today's bar at the live price
+function withLive(type, sym, bars){
+  const price = type === 'crypto' ? livePrices[sym] : idxPrices[sym], last = bars.at(-1);
+  const dayOf = type === 'crypto' ? t => new Date(t).toISOString().slice(0, 10) : jakartaDay;
+  const today = type === 'crypto' ? priceAge() < 120000 && dayOf(Date.now()) : idxChanges[sym]?.day;
+  if(!last || !(price > 0) || !today || dayOf(last[0]) > today) return bars;
+  return dayOf(last[0]) === today ? [...bars.slice(0, -1), [last[0], price]] : [...bars, [Date.now(), price]];
+}
+
+// ─── PRICE ANALYSIS: RSI, MACD and EMA from daily closes, same math as News ───
+let detailBars = null; // {chart, analysis} of the open asset
 async function fetchAnalysis(type, asset, seq){
   const aiSection = document.getElementById('dAISection');
   const aiContent = document.getElementById('dAIContent');
-  if(!aiSection || !aiContent) return;
   if(type === 'crypto' && asset.symbol === 'USDT'){ aiSection.hidden = true; return; }
-
   aiSection.hidden = false;
   aiContent.innerHTML = '<div style="color:var(--fg3);font-size:12px;padding:8px 0;">Loading analysis…</div>';
-
   try{
-    let closes = [];
-
-    if(type === 'crypto'){
-      const sym = asset.symbol;
-      const r = await binance(`/api/v3/klines?symbol=${sym}USDT&interval=1d&limit=60`);
-      if(!r.ok) throw new Error('Binance klines failed');
-      const data = await r.json();
-      closes = data.map(k => parseFloat(k[4])); // index 4 = daily close
-    } else {
-      closes = (await yahooDaily(asset.symbol, 'range=6mo')).bars.map(b => b[1]);
-    }
-
+    const bars = type === 'crypto'
+      ? (await binKlines(asset.symbol + 'USDT', '1d', 120)).map(k => [k[0], parseFloat(k[4])])
+      : (await yahooDaily(asset.symbol, 'range=6mo')).bars;
     if(seq !== detailSeq) return;
-    if(closes.length < 35) throw new Error('Insufficient data');
-
-    // ── Indicator helpers ──
-    function calcEMA(prices, period){
-      if(prices.length < period) return prices[prices.length-1];
-      const k = 2 / (period + 1);
-      let ema = prices.slice(0, period).reduce((a,b)=>a+b,0) / period;
-      for(let i = period; i < prices.length; i++) ema = prices[i]*k + ema*(1-k);
-      return ema;
-    }
-
-    function calcRSI(prices, period=14){
-      if(prices.length < period+1) return null;
-      const slice = prices.slice(-(period+1));
-      let gains=0, losses=0;
-      for(let i=1; i<slice.length; i++){
-        const d = slice[i] - slice[i-1];
-        if(d > 0) gains += d; else losses -= d;
-      }
-      const avgG = gains/period, avgL = losses/period;
-      if(avgL === 0) return 100;
-      return 100 - 100/(1 + avgG/avgL);
-    }
-
-    function calcMACD(prices, fast=12, slow=26, sig=9){
-      function emaArr(p, n){
-        const k=2/(n+1);
-        let e = p.slice(0,n).reduce((a,b)=>a+b,0)/n;
-        const arr=[e];
-        for(let i=n;i<p.length;i++){ e=p[i]*k+e*(1-k); arr.push(e); }
-        return arr;
-      }
-      const fArr = emaArr(prices, fast);
-      const sArr = emaArr(prices, slow);
-      const minLen = Math.min(fArr.length, sArr.length);
-      const macdLine = Array.from({length:minLen},(_,i)=>fArr[fArr.length-minLen+i]-sArr[sArr.length-minLen+i]);
-      const sigArr = emaArr(macdLine, sig);
-      return { macd: macdLine[macdLine.length-1], signal: sigArr[sigArr.length-1] };
-    }
-
-    const close  = closes[closes.length-1];
-    const rsi    = calcRSI(closes, 14);
-    const macdR  = calcMACD(closes, 12, 26, 9);
-    const ema20  = calcEMA(closes, 20);
-    const ema50  = calcEMA(closes, 50);
-    const macd   = macdR.macd;
-    const macdSig= macdR.signal;
-
-    // ── Scoring: +1 bullish, -1 bearish, 0 neutral ──
-    const maScores = [
-      close > ema20 ? 1 : -1,
-      close > ema50 ? 1 : -1
-    ];
-    const oscScores = [];
-    if(rsi != null) oscScores.push(rsi < 30 ? 1 : rsi > 70 ? -1 : 0);
-    if(macd != null) oscScores.push(macd > macdSig ? 1 : -1);
-
-    const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
-    const maRec  = avg(maScores);
-    const oscRec = avg(oscScores);
-    const recAll = avg([...maScores, ...oscScores]);
-
-    function recLabel(v){
-      if(v == null) return {txt:'N/A', cls:'neutral'};
-      if(v >=  0.5) return {txt:'STRONG BUY',  cls:'buy'};
-      if(v >=  0.1) return {txt:'BUY',          cls:'buy'};
-      if(v > -0.1)  return {txt:'NEUTRAL',       cls:'neutral'};
-      if(v > -0.5)  return {txt:'SELL',          cls:'sell'};
-      return               {txt:'STRONG SELL',  cls:'sell'};
-    }
-
-    const overall  = recLabel(recAll);
-    const maLbl    = recLabel(maRec);
-    const oscLbl   = recLabel(oscRec);
-    const rsiCls   = rsi  != null ? (rsi  >= 70 ? 'neg' : rsi  <= 30 ? 'pos' : 'neu') : 'neu';
-    const macdCls  = macd != null ? (macd >  macdSig ? 'pos' : 'neg') : 'neu';
-    const ema20Cls = close > ema20 ? 'pos' : 'neg';
-    const ema50Cls = close > ema50 ? 'pos' : 'neg';
-
-    const pFmt = v => type === 'crypto'
-      ? fUSD(v||0)
-      : 'IDR '+(Math.round(v||0)).toLocaleString('en-US');
-
-    const macdFmt = v => {
-      if(v == null) return '—';
-      const abs = Math.abs(v);
-      const sign = v >= 0 ? '+' : '-';
-      if(type === 'crypto') return sign + fUSD(abs);
-      return sign + 'IDR ' + Math.round(abs).toLocaleString('en-US');
-    };
-
-    aiContent.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-        <span class="ai-rec-badge ${overall.cls}">${overall.txt}</span>
-        <span style="color:var(--fg2);font-size:12px;">Overall signal · Daily</span>
-      </div>
-      <div class="ai-grid">
-        <div class="ai-item">
-          <div class="ai-item-lbl">RSI (14)</div>
-          <div class="ai-item-val ${rsiCls}">${rsi!=null?rsi.toFixed(1):'—'}</div>
-        </div>
-        <div class="ai-item">
-          <div class="ai-item-lbl">MACD</div>
-          <div class="ai-item-val ${macdCls}">${macdFmt(macd)}</div>
-          <div class="ai-item-sub">${macd == null ? '' : macd > macdSig ? 'Above signal line' : 'Below signal line'}</div>
-        </div>
-        <div class="ai-item">
-          <div class="ai-item-lbl">EMA 20</div>
-          <div class="ai-item-val ${ema20Cls}">${pFmt(ema20)}</div>
-        </div>
-        <div class="ai-item">
-          <div class="ai-item-lbl">EMA 50</div>
-          <div class="ai-item-val ${ema50Cls}">${pFmt(ema50)}</div>
-        </div>
-        <div class="ai-item">
-          <div class="ai-item-lbl">MA Signal</div>
-          <div class="ai-item-val"><span class="ai-sig ${maLbl.cls}">${maLbl.txt}</span></div>
-        </div>
-        <div class="ai-item">
-          <div class="ai-item-lbl">Oscillator</div>
-          <div class="ai-item-val"><span class="ai-sig ${oscLbl.cls}">${oscLbl.txt}</span></div>
-        </div>
-      </div>`;
+    if(bars.length < 35) throw new Error('Insufficient data');
+    detailBars.analysis = bars;
+    renderDetailLive();
   }catch(e){
     if(seq !== detailSeq) return;
     aiContent.innerHTML = '<div style="color:var(--fg3);font-size:12px;padding:8px 0;">Analysis unavailable</div>';
   }
+}
+
+// Runs on every price update: the chart's last point and the analysis
+function renderDetailLive(){
+  const {type, idx} = detailState, sym = S[type][idx].symbol;
+  if(type === 'crypto' && sym === 'USDT'){
+    document.getElementById('dChartMsg').textContent = 'Stablecoin · $1.00 = IDR ' + Math.round(usdtIDR).toLocaleString('en-US');
+    return;
+  }
+  if(detailBars?.chart && detailChartInst){
+    const bars = withLive(type, sym, detailBars.chart), d = detailChartInst.data, set = d.datasets[0];
+    if(bars.length !== set.data.length || bars.at(-1)[1] !== set.data.at(-1)){
+      d.labels = bars.map(b => dayLabel(b[0])); set.data = bars.map(b => b[1]);
+      detailChartInst.update('none');
+    }
+  }
+  if(!detailBars?.analysis) return;
+  const html = analysisHTML(type, withLive(type, sym, detailBars.analysis).map(b => b[1]));
+  if(html !== detailBars.html){ detailBars.html = html; document.getElementById('dAIContent').innerHTML = html; }
+}
+
+function analysisHTML(type, closes){
+  const slow = emaList(closes, 26), line = emaList(closes, 12).slice(-slow.length).map((v, i) => v - slow[i]);
+  const close = closes.at(-1), rsi = wilderRSI(closes), macd = line.at(-1), macdSig = emaList(line, 9).at(-1);
+  const ema20 = emaList(closes, 20).at(-1), ema50 = closes.length >= 50 ? emaList(closes, 50).at(-1) : close;
+
+  // ── Scoring: +1 bullish, -1 bearish, 0 neutral ──
+  const maScores = [
+    close > ema20 ? 1 : -1,
+    close > ema50 ? 1 : -1
+  ];
+  const oscScores = [];
+  if(rsi != null) oscScores.push(rsi < 30 ? 1 : rsi > 70 ? -1 : 0);
+  if(macd != null) oscScores.push(macd > macdSig ? 1 : -1);
+
+  const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
+  const maRec  = avg(maScores);
+  const oscRec = avg(oscScores);
+  const recAll = avg([...maScores, ...oscScores]);
+
+  function recLabel(v){
+    if(v == null) return {txt:'N/A', cls:'neutral'};
+    if(v >=  0.5) return {txt:'STRONG BUY',  cls:'buy'};
+    if(v >=  0.1) return {txt:'BUY',          cls:'buy'};
+    if(v > -0.1)  return {txt:'NEUTRAL',       cls:'neutral'};
+    if(v > -0.5)  return {txt:'SELL',          cls:'sell'};
+    return               {txt:'STRONG SELL',  cls:'sell'};
+  }
+
+  const overall  = recLabel(recAll);
+  const maLbl    = recLabel(maRec);
+  const oscLbl   = recLabel(oscRec);
+  const rsiCls   = rsi  != null ? (rsi  >= 70 ? 'neg' : rsi  <= 30 ? 'pos' : 'neu') : 'neu';
+  const macdCls  = macd != null ? (macd >  macdSig ? 'pos' : 'neg') : 'neu';
+  const ema20Cls = close > ema20 ? 'pos' : 'neg';
+  const ema50Cls = close > ema50 ? 'pos' : 'neg';
+
+  const pFmt = v => type === 'crypto'
+    ? fUSD(v||0)
+    : 'IDR '+(Math.round(v||0)).toLocaleString('en-US');
+
+  const macdFmt = v => {
+    if(v == null) return '—';
+    const abs = Math.abs(v);
+    const sign = v >= 0 ? '+' : '-';
+    if(type === 'crypto') return sign + fUSD(abs);
+    return sign + 'IDR ' + Math.round(abs).toLocaleString('en-US');
+  };
+
+  return `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <span class="ai-rec-badge ${overall.cls}">${overall.txt}</span>
+      <span style="color:var(--fg2);font-size:12px;">Overall signal · Daily</span>
+    </div>
+    <div class="ai-grid">
+      <div class="ai-item">
+        <div class="ai-item-lbl">RSI (14)</div>
+        <div class="ai-item-val ${rsiCls}">${rsi!=null?rsi.toFixed(1):'—'}</div>
+      </div>
+      <div class="ai-item">
+        <div class="ai-item-lbl">MACD</div>
+        <div class="ai-item-val ${macdCls}">${macdFmt(macd)}</div>
+        <div class="ai-item-sub">${macd == null ? '' : macd > macdSig ? 'Above signal line' : 'Below signal line'}</div>
+      </div>
+      <div class="ai-item">
+        <div class="ai-item-lbl">EMA 20</div>
+        <div class="ai-item-val ${ema20Cls}">${pFmt(ema20)}</div>
+      </div>
+      <div class="ai-item">
+        <div class="ai-item-lbl">EMA 50</div>
+        <div class="ai-item-val ${ema50Cls}">${pFmt(ema50)}</div>
+      </div>
+      <div class="ai-item">
+        <div class="ai-item-lbl">MA Signal</div>
+        <div class="ai-item-val"><span class="ai-sig ${maLbl.cls}">${maLbl.txt}</span></div>
+      </div>
+      <div class="ai-item">
+        <div class="ai-item-lbl">Oscillator</div>
+        <div class="ai-item-val"><span class="ai-sig ${oscLbl.cls}">${oscLbl.txt}</span></div>
+      </div>
+    </div>`;
 }
 
 function renderDetailChart(labels, prices, currency){
@@ -4256,7 +4282,7 @@ function renderDetailChart(labels, prices, currency){
           ticks:{
             color: tickColor, font:{size:9},
             // Long ranges: month and year. The tooltip keeps the full date.
-            callback(v){ const l = this.getLabelForValue(v); return labels.length > 180 ? l.replace(/^\d+ /, '') : l; },
+            callback(v){ const l = this.getLabelForValue(v); return this.chart.data.labels.length > 180 ? l.replace(/^\d+ /, '') : l; },
             maxTicksLimit: 6, maxRotation:0
           }
         },
