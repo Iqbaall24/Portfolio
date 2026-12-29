@@ -624,6 +624,25 @@ html{background:var(--bg);} body{background:none;-webkit-tap-highlight-color:tra
 /* One line per name, so rows are equally high in both tables */
 .section > .tbl-wrap .asset > div:last-child{min-width:0;} .section > .tbl-wrap .afull{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
+/* News */
+#view-news{--gap:12px;} #view-news strong{font-weight:600;color:var(--fg);} #view-news a{color:var(--accent);}
+.n-top{display:flex;align-items:flex-end;gap:12px 20px;margin-bottom:18px;flex-wrap:wrap;} .n-top > div{flex:1 1 320px;} .n-top .e-sm{width:auto;max-width:100%;}
+.n-top h1{font-size:20px;font-weight:600;letter-spacing:-.3px;line-height:1.3;} .n-top p{font-size:13px;color:var(--fg2);margin-top:4px;}
+.n-sec{margin-top:32px;} .n-sec h2{font-size:17px;font-weight:600;margin:0 4px 12px;}
+.n-card{padding:18px 20px;background:var(--bg-card);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--rim);font-size:14px;line-height:1.6;color:var(--fg);min-width:0;overflow-wrap:anywhere;}
+.n-card p + p{margin-top:8px;} .n-card .li{padding-left:16px;position:relative;} .n-card .li::before{content:'';position:absolute;left:3px;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--fg3);}
+.n-grid{display:grid;gap:var(--gap);} .n-stats{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));} .n-cards{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));}
+.n-lbl{font-size:13px;color:var(--fg2);} .n-val{font-size:16px;font-weight:600;margin:4px 0;} .n-note,.n-foot{font-size:13px;line-height:1.55;color:var(--fg2);} .n-foot{margin:10px 4px 0;}
+.n-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px;} .n-badge{font-size:18px;font-weight:600;}
+.n-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.5;} .n-row > :first-child{color:var(--fg2);} .n-row > :last-child{text-align:right;} .n-row p + p{margin-top:2px;}
+.n-row + p{margin-top:10px;font-size:13px;color:var(--fg2);}
+.n-bar + .n-bar{margin-top:20px;} .n-bar-top{display:flex;justify-content:space-between;font-size:15px;} .n-track{height:8px;border-radius:4px;background:var(--bg-hover);margin:8px 0;overflow:hidden;} .n-track i{display:block;height:100%;border-radius:4px;background:var(--fg3);}
+.t-up{color:var(--green);} .t-down{color:var(--red);} .t-mid{color:var(--gold);} .n-card.t-up,.n-card.t-down,.n-card.t-mid,.n-bar{color:var(--fg);}
+.n-bar.t-up b{color:var(--green);} .n-bar.t-down b{color:var(--red);} .n-bar.t-mid b{color:var(--gold);} .n-bar.t-up i{background:var(--green);} .n-bar.t-down i{background:var(--red);} .n-bar.t-mid i{background:var(--gold);}
+.n-fold{margin-top:16px;} .n-fold summary{cursor:pointer;padding:14px 20px;border-radius:var(--r);background:var(--bg-card);box-shadow:inset 0 0 0 1px var(--rim);font-size:15px;font-weight:600;} .n-fold[open] summary{margin-bottom:10px;}
+.n-live{margin-bottom:12px;}
+@media(max-width:700px){ .n-card{padding:16px;} .n-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);} }
+
 /* What the summary covers */
 .strip-note{margin:-6px 4px 16px;font-size:12px;color:var(--fg2);}
 
@@ -689,6 +708,7 @@ body.detail-open .main{visibility:hidden;}
   .chart-meta{flex-wrap:wrap;gap:6px 12px;} .chart-meta .e-sm{max-width:100%;} .custom-range{width:100%;} .custom-range .e-sm{flex:1;min-width:0;padding:7px 8px;}
   .modal-input,.modal-select,.e-sm{font-size:16px;} /* smaller text makes iPhone zoom in */
 }
+@media(min-width:481px) and (max-width:600px){ .nav-brand{font-size:0;gap:0;} .nav-brand .nav-ic{display:flex;} }
 @media(max-width:600px){ .nav{padding-left:10px;} .nav-brand{margin-right:0;} .nav-item,.nav-item:hover,.nav-item.active{padding:8px 7px;} }
 @media(max-width:480px){
   .nav .lens{display:none;}
@@ -698,7 +718,7 @@ body.detail-open .main{visibility:hidden;}
   .tab{color:var(--fg);} .tab.active{color:var(--accent);} .tab svg{width:23px;height:23px;transition:scale .5s var(--spring);} .tab:active svg{scale:1.18;}
   .tab span{max-height:16px;overflow:hidden;transition:max-height .35s,opacity .25s;}
   .tabbar .lens{height:54px;margin-top:-27px;border-radius:28px;}
-  .tabbar.small{width:190px;} .small .tab{height:44px;} .small .tab span{max-height:0;opacity:0;} .small .lens{height:44px;margin-top:-22px;}
+  .tabbar .tab{flex:1 1 0;min-width:0;padding:0;} .tabbar.small{width:228px;} .small .tab{height:44px;} .small .tab span{max-height:0;opacity:0;} .small .lens{height:44px;margin-top:-22px;}
   .main{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px));}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px));}
 }
@@ -723,6 +743,7 @@ body.detail-open .main{visibility:hidden;}
   </span>
   <button class="nav-item active" data-nav="investments" onclick="go('investments')">Investments</button>
   <button class="nav-item" data-nav="analytics" onclick="go('analytics')">Analytics</button>
+  <button class="nav-item" data-nav="news" onclick="go('news')">News</button>
   <button class="nav-item" data-nav="reports" onclick="go('reports')">Reports</button>
   <div class="spacer"></div>
   <span id="navClock" class="nav-clock">00:00:00 WIB</span>
@@ -927,11 +948,12 @@ body.detail-open .main{visibility:hidden;}
   <div class="rep-note">Return counts everything since your first trade: price, currency, sells and dividends, against the cost of all you have bought, at the USDT/IDR rate on each trade date. The Grand Total equals Total Return above.</div>
   </div><!-- /view-investments -->
   <div id="view-analytics" hidden></div>
+  <div id="view-news" hidden></div>
   <div id="view-reports" hidden></div>
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v7.2</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.0</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -951,6 +973,7 @@ body.detail-open .main{visibility:hidden;}
   <i class="lens" aria-hidden="true"></i>
   <button class="tab active" data-nav="investments" onclick="go('investments')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5.5-6 4 4L21 6"/><path d="M15.5 6H21v5.5"/></svg><span>Investments</span></button>
   <button class="tab" data-nav="analytics" onclick="go('analytics')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/></svg><span>Analytics</span></button>
+  <button class="tab" data-nav="news" onclick="go('news')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2h-1"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h3.5"/></svg><span>News</span></button>
   <button class="tab" data-nav="reports" onclick="go('reports')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M9.5 13h6M9.5 17h6"/></svg><span>Reports</span></button>
 </nav>
 
@@ -1188,7 +1211,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v7.2
+// IQBAL CAPITAL PORTFOLIO TRACKER v8.0
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -2515,8 +2538,8 @@ const stateText = st => JSON.stringify({v: SCHEMA,
   crypto: tradesOnly(st.crypto).filter(a => a.trades.length), idx: tradesOnly(st.idx).filter(a => a.trades.length)});
 function saveSync(){ try{ localStorage.setItem(SKG, JSON.stringify(sync)); }catch(e){} }
 
-async function api(method = 'GET', body){
-  const r = await fetch('/api/portfolio', {method, body, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(15000),
+async function api(method = 'GET', body, path = '/api/portfolio'){
+  const r = await fetch(path, {method, body, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(15000),
     headers: {'X-Requested-With': 'XMLHttpRequest', ...(body ? {'Content-Type': 'application/json'} : {})}});
   // When the sign-in has expired Cloudflare answers with its login page
   if(r.type === 'opaqueredirect' || r.status === 401 || r.status === 403) throw Object.assign(new Error('signed out'), {status: 401});
@@ -2649,7 +2672,7 @@ function toast(msg, type=''){
 }
 
 // ════════════════════════════════════════
-// VIEWS: INVESTMENTS / ANALYTICS / REPORTS
+// VIEWS: INVESTMENTS / ANALYTICS / NEWS / REPORTS
 // ════════════════════════════════════════
 const REPORTS = {
   performance: {title:'Performance',     desc:'Capital gain, currency gain, dividends and realized P/L for every asset you have held.'},
@@ -2661,24 +2684,26 @@ const REPORTS = {
 };
 let view = 'investments', report = null, reportYear = 'all';
 
-// Routes: #investments (default), #analytics, #reports, #reports/<name>
+const VIEWS = {investments: "Muhammad Iqbal's Portfolio", analytics: 'Analytics', news: 'News', reports: 'Reports'};
+// Routes: #investments (default), #analytics, #news, #news/<id>, #reports, #reports/<name>
 function applyRoute(){
   let [v, r, sym] = location.hash.slice(1).split('/');
   const wasOpen = !!detailState, before = view + report;
   const target  = v === 'asset' && (r === 'crypto' || r === 'idx') ? S[r].findIndex(a => a.symbol === sym) : -1;
   const kind = r;
-  if(v === 'asset') [v, r] = [view, report]; // keep the page behind it
+  if(v === 'asset') [v, r] = [view, view === 'news' ? newsId : report]; // keep the page behind it
   else if(detailState) closeDetail();
-  view = v === 'analytics' || v === 'reports' ? v : 'investments';
+  view = Object.hasOwn(VIEWS, v) ? v : 'investments';
+  if(view === 'news'){ newsId = r || ''; loadNews(); }
   const next = view === 'reports' && Object.hasOwn(REPORTS, r || '') ? r : null;
   if(next !== report) reportYear = 'all';
   report = next;
   document.body.dataset.view = view;
   document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
   moveLens();
-  ['investments','analytics','reports'].forEach(n => { document.getElementById('view-'+n).hidden = n !== view; });
+  Object.keys(VIEWS).forEach(n => { document.getElementById('view-'+n).hidden = n !== view; });
   document.getElementById('portTitle').textContent =
-    view === 'investments' ? "Muhammad Iqbal's Portfolio" : report ? REPORTS[report].title : view === 'analytics' ? 'Analytics' : 'Reports';
+    report ? REPORTS[report].title : VIEWS[view];
   if(chart && view === 'investments') chart.resize(); // it cannot measure itself while hidden
   renderView();
   if(target >= 0) openDetail(kind, target);
@@ -2699,6 +2724,7 @@ function setHTML(id, html){
 }
 function renderView(){
   if(view === 'analytics') setHTML('view-analytics', analyticsHTML());
+  if(view === 'news')      renderNews();
   if(view === 'reports')   setHTML('view-reports', report ? reportHTML() : reportListHTML());
 }
 
@@ -2729,6 +2755,95 @@ function assetReturns(a, type){
   return {a, type, v, total, pct: base > 0 ? total / base * 100 : null};
 }
 function tradedAssets(){ return byType((a, type) => a.trades.length ? assetReturns(a, type) : null).filter(Boolean); }
+
+// ─── NEWS ───
+// Entries live in the online database (table news, read through /api/news) and are
+// written there by a scheduled job, so a new one shows up without a new version.
+// body = {symbol, close, ath, low, levels: [[name, price], ...], blocks: [...]}; all
+// but blocks is optional and feeds the live strip. Blocks:
+//   {type:'text',  title, text, tone, fold}                 fold: closed until tapped
+//   {type:'stats', title, items: [{label, value, note, tone}]}
+//   {type:'bars',  title, items: [{label, pct, text, tone}], note}
+//   {type:'cards', title, items: [{title, badge, value, rows: [[label, value, tone]], text, tone}], note}
+// tone: up, down or mid. Text: a line is a paragraph, "- " a bullet, **bold**,
+// [name](https://...) a link. Everything else is shown as typed, never as HTML.
+let newsId = '', news = null, newsAt = 0, newsError = '', newsSeq = 0;
+async function loadNews(force){
+  if(!CLOUD || !force && news && (newsId ? news.entry?.id === newsId : news.latest) && Date.now() - newsAt < 60000) return;
+  const id = newsId, seq = ++newsSeq;
+  try{
+    const got = await api('GET', undefined, '/api/news' + (id ? '?id=' + encodeURIComponent(id) : ''));
+    if(seq !== newsSeq) return;
+    news = {...got, latest: !id}; newsAt = Date.now(); newsError = '';
+  }catch(e){
+    if(seq !== newsSeq) return;
+    newsError = e.status === 401 ? 'Your sign-in has expired. Reload the page to sign in again.' : 'News could not be loaded. Check your connection, then tap Refresh.';
+  }
+  if(view === 'news') renderNews();
+}
+const tone = t => ['up','down','mid'].includes(t) ? ' t-' + t : '';
+function inlineText(s){
+  return esc(s ?? '').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function prose(s){
+  return String(s ?? '').split('\n').filter(l => l.trim())
+    .map(l => l.startsWith('- ') ? `<p class="li">${inlineText(l.slice(2))}</p>` : `<p>${inlineText(l)}</p>`).join('');
+}
+const arr = x => Array.isArray(x) ? x.filter(Boolean) : [];
+const NEWS_BLOCKS = {
+  text:  b => `<div class="n-card${tone(b.tone)}">${prose(b.text)}</div>`,
+  stats: b => `<div class="n-grid n-stats">${arr(b.items).map(i => `<div class="n-card"><div class="n-lbl">${inlineText(i.label)}</div>
+    <div class="n-val${tone(i.tone)}">${inlineText(i.value)}</div><div class="n-note">${prose(i.note)}</div></div>`).join('')}</div>`,
+  bars:  b => `<div class="n-card">${arr(b.items).map(i => { const pct = Math.max(0, Math.min(100, +i.pct || 0));
+    return `<div class="n-bar${tone(i.tone)}"><div class="n-bar-top"><strong>${inlineText(i.label)}</strong><b>${pct}%</b></div>
+    <div class="n-track"><i style="width:${pct}%"></i></div><div class="n-note">${prose(i.text)}</div></div>`; }).join('')}</div>`,
+  cards: b => `<div class="n-grid n-cards">${arr(b.items).map(i => `<div class="n-card">
+    <div class="n-head"><strong>${inlineText(i.title)}</strong>${i.badge ? `<span class="n-badge${tone(i.tone)}">${inlineText(i.badge)}</span>` : ''}</div>
+    ${i.value ? `<div class="n-val${tone(i.tone)}">${inlineText(i.value)}</div>` : ''}
+    ${arr(i.rows).map(r => `<div class="n-row"><span>${inlineText(r[0])}</span><span class="${tone(r[2])}">${prose(r[1])}</span></div>`).join('')}
+    ${prose(i.text)}</div>`).join('')}</div>`,
+};
+function newsBlock(b){
+  if(!Object.hasOwn(NEWS_BLOCKS, b.type)) return '';
+  const body = NEWS_BLOCKS[b.type](b) + (b.note ? `<div class="n-foot">${prose(b.note)}</div>` : '');
+  return b.fold ? `<details class="n-fold"><summary>${inlineText(b.title)}</summary>${body}</details>`
+    : `<section class="n-sec">${b.title ? `<h2>${inlineText(b.title)}</h2>` : ''}${body}</section>`;
+}
+const newsDay = t => new Date(t).toLocaleString('en-GB', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
+const newsTime = t => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit'}) + ' WIB';
+function newsHTML(){
+  if(!CLOUD) return emptyHTML('News is only available on the online site.');
+  if(newsError && !news) return emptyHTML(newsError);
+  if(!news) return emptyHTML('Loading news…');
+  const e = news.entry, items = arr(news.items);
+  if(!e) return emptyHTML(items.length ? 'This entry no longer exists. <a href="#news">Show the latest</a>' : 'No news yet. Entries appear here once the first one is written.');
+  const pick = items.length < 2 ? '' : `<select class="e-sm" aria-label="Choose an entry" onchange="go('news/' + encodeURIComponent(this.value))">${items.map(i =>
+    `<option value="${esc(i.id)}"${i.id === e.id ? ' selected' : ''}>${esc(newsDay(i.published_at) + ' · ' + i.topic)}</option>`).join('')}</select>`;
+  return `${newsError ? `<p class="rep-note">${newsError}</p>` : ''}
+    <div class="n-top"><div><h1>${esc(e.title)}</h1><p>${esc(e.topic)} · ${esc(newsDay(e.published_at))}, ${esc(newsTime(e.published_at))}</p></div>${pick}</div>
+    <div id="newsLive"></div>
+    ${e.body ? arr(e.body.blocks).map(newsBlock).join('') : emptyHTML('This entry could not be read.')}`;
+}
+// Live price against the numbers in the entry; the only part that moves with the market
+function newsLiveHTML(){
+  const n = news?.entry?.body, p = n && livePrices[n.symbol];
+  if(!(p > 0)) return '';
+  const away = v => { const d = (p / v - 1) * 100; return `<span class="${d >= 0 ? 'pos' : 'neg'}">${fPct(d)}</span>`; };
+  const stat = (lbl, val, sub) => `<div class="metric"><div class="m-lbl">${lbl}</div><div class="m-val">${val}</div><div class="m-sub">${sub}</div></div>`;
+  const vs = (lbl, v) => v > 0 ? stat(lbl, away(v), 'from ' + fUSD(v)) : '';
+  const lv = arr(n.levels).filter(l => l[1] > 0).sort((a, b) => b[1] - a[1]);
+  return `<div class="metrics quad n-live">${stat(esc(n.symbol) + ' now', fUSD(p), 'Live price · Binance')}
+      ${vs('Since this entry', n.close)}${vs('From all-time high', n.ath)}${vs('From cycle low', n.low)}</div>
+    ${lv.length ? `<div class="n-card"><div class="n-head"><strong>Distance to key levels</strong><span class="n-note">Live</span></div>${lv.map(([name, v]) =>
+      `<div class="n-row"><span>${inlineText(name)}</span><span><p>${fUSD(v)} <span class="${v > p ? 'neg' : 'pos'}">${fPct((v / p - 1) * 100)}</span></p></span></div>`).join('')}</div>` : ''}`;
+}
+function renderNews(){
+  const html = newsHTML();
+  if(viewHTML['view-news'] !== html){ setHTML('view-news', html); delete viewHTML.newsLive; }
+  if(document.getElementById('newsLive')) setHTML('newsLive', newsLiveHTML());
+}
+setInterval(() => { if(view === 'news' && !document.hidden) loadNews(true); }, 300000);
 
 // ─── ANALYTICS ───
 function weightBars(items, total){
@@ -4005,6 +4120,7 @@ function renderDetailChart(labels, prices, currency){
 // ─── EVENTS ───
 document.getElementById('themeBtn').addEventListener('click', toggleTheme);
 document.getElementById('refreshBtn').addEventListener('click', () => {
+  if(view === 'news') loadNews(true);
   fetchUSDTIDR();
   fetchCryptoData();
   fetchIDXData();

@@ -25,8 +25,9 @@ export default {
     try {
       if (url.pathname === '/api/portfolio') return await portfolio(request, env, url);
       if (url.pathname === '/api/idx' && request.method === 'GET') return json(await idxPrices());
+      if (url.pathname === '/api/news' && request.method === 'GET') return json(await news(env, url.searchParams.get('id')));
     } catch (e) {
-      console.error(JSON.stringify({message: 'portfolio request failed', method: request.method, error: String(e)}));
+      console.error(JSON.stringify({message: 'request failed', path: url.pathname, method: request.method, error: String(e)}));
       return json({error: 'Server error'}, 500);
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') return send('Not allowed', 'text/plain', 405);
@@ -56,6 +57,17 @@ async function idxPrices() {
     if (failed.length) console.warn(JSON.stringify({message: 'IDX prices missing', count: failed.length, error: String(failed[0].reason)}));
   });
   return {updated: Date.now(), symbols};
+}
+
+// News entries are written straight to the database, so a new one needs no deploy.
+// Answers with the list of entries and one full entry: the asked id, else the newest.
+async function news(env, id) {
+  const {results: items} = await env.DB.prepare('SELECT id, published_at, topic, title FROM news ORDER BY published_at DESC, id DESC LIMIT 90').all();
+  const row = await env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id ?? items[0]?.id ?? '').first();
+  if (!row) return {items, entry: null};
+  let body = null;
+  try { body = JSON.parse(row.body); } catch { console.warn(JSON.stringify({message: 'news entry is not JSON', id: row.id})); }
+  return {items, entry: {...row, body}};
 }
 
 const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
