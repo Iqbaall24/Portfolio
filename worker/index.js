@@ -1,5 +1,7 @@
 import page from '../index.html';
 import chart from '../lib/chart-4.4.1.umd.js';
+import favicon from '../icons/favicon.ico';
+import touchIcon from '../icons/apple-touch-icon.png';
 
 // Cloudflare Access asks for the owner's email before a request gets here and
 // then sets ctx.access. Who may sign in is set in the Cloudflare dashboard, not
@@ -15,6 +17,7 @@ const HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 const send = (body, type, status = 200) => new Response(body, {status, headers: {...HEADERS, 'Content-Type': type}});
+const icon = (body, type) => new Response(body, {headers: {...HEADERS, 'Cache-Control': 'private, max-age=86400', 'Content-Type': type}});
 const json = (data, status = 200) => new Response(JSON.stringify(data),
   {status, headers: {...HEADERS, 'Cache-Control': 'no-store', 'Content-Type': 'application/json'}});
 
@@ -33,6 +36,9 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return send('Not allowed', 'text/plain', 405);
     if (url.pathname === '/') return send(page, 'text/html; charset=utf-8');
     if (url.pathname === '/lib/chart-4.4.1.umd.js') return send(chart, 'text/javascript; charset=utf-8');
+    // Browsers also ask for these two addresses at the root, whatever the page links to
+    if (/^\/(icons\/)?favicon\.ico$/.test(url.pathname)) return icon(favicon, 'image/x-icon');
+    if (/^\/(icons\/)?apple-touch-icon(-precomposed)?\.png$/.test(url.pathname)) return icon(touchIcon, 'image/png');
     return send('Not found', 'text/plain', 404);
   },
 };
