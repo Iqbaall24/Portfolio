@@ -60,14 +60,21 @@ async function idxPrices() {
 }
 
 // News entries are written straight to the database, so a new one needs no deploy.
-// Answers with the list of entries and one full entry: the asked id, else the newest.
+// Without an id: the list, plus the newest research brief in full. With an id: that entry.
 async function news(env, id) {
-  const {results: items} = await env.DB.prepare('SELECT id, published_at, topic, title FROM news ORDER BY published_at DESC, id DESC LIMIT 90').all();
-  const row = await env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id ?? items[0]?.id ?? '').first();
-  if (!row) return {items, entry: null};
-  let body = null;
-  try { body = JSON.parse(row.body); } catch { console.warn(JSON.stringify({message: 'news entry is not JSON', id: row.id})); }
-  return {items, entry: {...row, body}};
+  const full = row => {
+    if (!row) return null;
+    let body = null;
+    try { body = JSON.parse(row.body); } catch { console.warn(JSON.stringify({message: 'news entry is not JSON', id: row.id})); }
+    return {...row, body};
+  };
+  if (id) return {entry: full(await env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id).first())};
+  const [list, brief] = await env.DB.batch([
+    env.DB.prepare(`SELECT id, kind, published_at, topic, title, CASE WHEN json_valid(body) THEN json_extract(body, '$.summary') END AS summary
+      FROM news ORDER BY published_at DESC, id DESC LIMIT 500`),
+    env.DB.prepare("SELECT * FROM news WHERE kind = 'brief' ORDER BY published_at DESC, id DESC LIMIT 1"),
+  ]);
+  return {items: list.results, brief: full(brief.results[0])};
 }
 
 const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
