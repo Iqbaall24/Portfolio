@@ -516,7 +516,7 @@ body.locked .lock{display:flex;} body.locked :is(.main, .nav){display:none;}
 .col-menu{position:relative;} .col-menu summary{list-style:none;} .col-menu summary::-webkit-details-marker{display:none;}
 .col-menu > div{position:absolute;top:calc(100% + 6px);right:0;z-index:50;display:grid;gap:9px;padding:12px 14px;white-space:nowrap;
   background:var(--bg-card);border:1px solid var(--border2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);}
-@media(max-width:480px){ .col-menu > div{right:auto;left:0;} }
+.col-menu.flip > div{right:auto;left:0;transform-origin:0 0;}
 th[data-sort]{cursor:pointer;user-select:none;} th[data-sort]:hover{color:var(--fg);}
 th[aria-sort="ascending"]::after{content:' ▲';} th[aria-sort="descending"]::after{content:' ▼';}
 .legend{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--fg2);}
@@ -907,7 +907,7 @@ body.detail-open .main{visibility:hidden;}
       <button class="curr-btn" data-unit="idr">IDR</button>
       <button class="curr-btn" data-unit="pct">%</button>
     </div>
-    <details class="col-menu" id="colMenu"><summary class="btn">Edit table</summary><div id="colList"></div></details>
+    <details class="col-menu" id="colMenu" ontoggle="placeMenu(this)"><summary class="btn">Edit table</summary><div id="colList"></div></details>
   </div>
 
   <!-- CRYPTO -->
@@ -956,7 +956,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.0</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.1</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1214,7 +1214,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v8.0
+// IQBAL CAPITAL PORTFOLIO TRACKER v8.1
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1541,7 +1541,7 @@ function applyUI(){
   document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === ui.unit));
   document.getElementById('graphType').value = ui.graphType;
   document.getElementById('chartCard').hidden = !ui.graph;
-  if(chart && ui.graph) chart.resize(); // it cannot measure itself while hidden
+  fitChart(chart);
   switchPeriod(activePeriod);
   renderTables();
 }
@@ -2214,6 +2214,7 @@ function switchPeriod(p){
   const vals = periodValues(t);
 
   fillChart(t, vals);
+  fitChart(chart);
   chart.update();
 
   const msg = document.getElementById('chartMsg');
@@ -2476,6 +2477,12 @@ function fAxis(v){
   const a = Math.abs(v);
   return 'IDR ' + (a >= 1e9 ? (v/1e9).toFixed(2)+'B' : a >= 1e6 ? (v/1e6).toFixed(1)+'M' : a >= 1e3 ? (v/1e3).toFixed(0)+'K' : v);
 }
+// Gives a chart the size of its box. Left to itself it can stay at 0 when it was made
+// while hidden, or measure too small while the page is sliding in.
+function fitChart(ch){
+  const box = ch?.canvas?.parentElement, w = box?.clientWidth, h = box?.clientHeight;
+  if(w && h && (ch.width !== w || ch.height !== h)) ch.resize(w, h);
+}
 function initChart(){
   const ctx  = document.getElementById('pfChart').getContext('2d');
   const grad = ctx.createLinearGradient(0,0,0,180);
@@ -2707,7 +2714,7 @@ function applyRoute(){
   Object.keys(VIEWS).forEach(n => { document.getElementById('view-'+n).hidden = n !== view; });
   document.getElementById('portTitle').textContent =
     report ? REPORTS[report].title : VIEWS[view];
-  if(chart && view === 'investments') chart.resize(); // it cannot measure itself while hidden
+  fitChart(chart);
   renderView();
   if(target >= 0) openDetail(kind, target);
   else if(!wasOpen || before !== view + report + newsId) window.scrollTo(0, 0);
@@ -3804,6 +3811,7 @@ function openDetail(type, assetIdx){
     msgEl.hidden  = true;
     wrapEl.hidden = false;
     renderDetailChart(labels, prices, currency);
+    fitChart(detailChartInst);
   }).catch(() => {
     if(seq !== detailSeq) return;
     msgEl.textContent = 'Failed to load chart';
@@ -3813,10 +3821,15 @@ function openDetail(type, assetIdx){
   fetchAnalysis(type, asset, seq);
 }
 
+// Opens to the right when there is no room on the left
+function placeMenu(d){
+  d.classList.remove('flip');
+  if(d.open && d.getBoundingClientRect().right - d.querySelector('div').offsetWidth < 12) d.classList.add('flip');
+}
 function closeDetail(){
   document.getElementById('detailOverlay').hidden = true;
   document.body.classList.remove('detail-open');
-  if(location.hash.startsWith('#asset/')) history.replaceState(null, '', '#' + view + (report ? '/' + report : ''));
+  if(location.hash.startsWith('#asset/')) history.replaceState(null, '', '#' + view + (report ? '/' + report : view === 'news' && newsId ? '/' + encodeURIComponent(newsId) : ''));
   detailState = null;
   detailSeq++;
   if(detailChartInst){ detailChartInst.destroy(); detailChartInst = null; }
@@ -4352,7 +4365,7 @@ function initClock(){
   navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear it
 
   // Tables, trades and backup must keep working if the chart library is blocked
-  try{ initChart(); }catch(e){ document.getElementById('chartMsg').textContent = 'Chart library failed to load'; }
+  try{ initChart(); new ResizeObserver(() => fitChart(chart)).observe(chart.canvas.parentElement); }catch(e){ document.getElementById('chartMsg').textContent = 'Chart library failed to load'; }
   recalc();
   applyUI();
   applyRoute();
