@@ -624,6 +624,9 @@ html{background:var(--bg);} body{background:none;-webkit-tap-highlight-color:tra
 /* One line per name, so rows are equally high in both tables */
 .section > .tbl-wrap .asset > div:last-child{min-width:0;} .section > .tbl-wrap .afull{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
+/* What the summary covers */
+.strip-note{margin:-6px 4px 16px;font-size:12px;color:var(--fg2);}
+
 /* Amounts never break in two */
 .td-avg{white-space:nowrap;}
 
@@ -842,6 +845,8 @@ body.detail-open .main{visibility:hidden;}
     </div>
   </div>
 
+  <p class="strip-note">Since your first trade. The date range changes the graph only.</p>
+
   <!-- CHART -->
   <div class="chart-card" id="chartCard">
     <div class="chart-hdr">
@@ -926,7 +931,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v7.1</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v7.2</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1095,7 +1100,7 @@ body.detail-open .main{visibility:hidden;}
     <div class="detail-hdr">
       <div class="detail-title-row">
         <div class="detail-logo-wrap">
-          <img class="detail-logo-img" id="dLogo" src="" alt="" hidden onerror="this.hidden=true;document.getElementById('dIcon').hidden=false;">
+          <img class="detail-logo-img" id="dLogo" alt="" hidden onerror="this.hidden=true;document.getElementById('dIcon').hidden=false;">
           <div class="detail-icon-fb aicon" id="dIcon" style="width:36px;height:36px;font-size:11px;" hidden></div>
         </div>
         <div>
@@ -1183,7 +1188,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v7.1
+// IQBAL CAPITAL PORTFOLIO TRACKER v7.2
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1468,7 +1473,7 @@ function loadCache(){
 function saveCache(){
   try{
     localStorage.setItem(SKC, JSON.stringify({
-      prices: livePrices, usdtIDR, priceTime, idxPrices, idxChanges, idxShares
+      prices: livePrices, usdtIDR, priceTime, idxPrices, idxChanges, idxShares, cryptoLogos
     }));
   }catch(e){}
 }
@@ -1487,9 +1492,9 @@ let idxChanges = {...(cache.idxChanges || {})}; // SYM -> {pct, amt, day}
 let idxShares  = {...(cache.idxShares || {})};  // SYM -> shares outstanding
 
 let cryptoMarketCaps = {};
-let cryptoLogos = {};
+let cryptoLogos = {...(cache.cryptoLogos || {})};
 let livePriceChanges = {}; // % change since 00:00 UTC per symbol
-let logoStatus = {};       // url -> 'ok'|'fail' (prevents logo flicker across re-renders)
+let logoStatus = {};       // url -> 'fail'
 let dayOpen = {};          // crypto 24h baseline: 00:00 UTC open price per symbol
 let chartData = {};        // period -> {labels, values, range, sub, closed}
 
@@ -1692,6 +1697,7 @@ async function fetchCryptoData(){
         if(coin.market_cap && coin.market_cap > 0) cryptoMarketCaps[sym] = coin.market_cap;
         if(/^https:\/\/[\w./?=&%-]+$/.test(coin.image)) cryptoLogos[sym] = coin.image;
       });
+      saveCache();
       renderTables();
     }
   }catch(e){}
@@ -2014,24 +2020,17 @@ function visibleCols(type){
 
 function fBig(v, unit){
   const [n, l, d] = v >= 1e12 ? [1e12, 'T', 2] : v >= 1e9 ? [1e9, 'B', 1] : [1e6, 'M', 0];
-  return unit + (v / n).toFixed(d) + l;
+  return unit + (v / n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}) + l;
 }
 
-// Asset logo — uses the global logoStatus cache to stop flicker. Once a URL is
-// known to fail, only the coloured fallback is rendered (no <img>), so a redraw
-// on every price tick never re-requests it.
+// Coin logos come from CoinGecko. IDX stocks have no usable public logo source, so
+// they show their initials. A URL that failed is not requested again on every redraw.
 function logoCell(type, sym, color){
-  const logoUrl = type === 'crypto'
-    ? (cryptoLogos[sym] || `https://s3-symbol-logo.tradingview.com/crypto/XTVC${sym}--small.svg`)
-    : `https://s3-symbol-logo.tradingview.com/${sym.toLowerCase()}--small.svg`;
-  if(logoStatus[logoUrl] === 'fail'){
-    return `<div class="aicon-wrap"><div class="aicon-fb aicon" style="background:${color}">${sym.slice(0,2)}</div></div>`;
-  }
-  return `<div class="aicon-wrap">
-    <img class="alogo" src="${logoUrl}" alt="${sym}" loading="eager"
-      onload="logoStatus['${logoUrl}']='ok'"
-      onerror="logoStatus['${logoUrl}']='fail';this.hidden=true;this.nextElementSibling.hidden=false;">
-    <div class="aicon-fb aicon" style="background:${color}" hidden>${sym.slice(0,2)}</div>
+  const url = type === 'crypto' ? cryptoLogos[sym] : null, ok = url && logoStatus[url] !== 'fail';
+  return `<div class="aicon-wrap">${ok ? `
+    <img class="alogo" src="${url}" alt="${sym}" loading="eager"
+      onerror="logoStatus['${url}']='fail';this.hidden=true;this.nextElementSibling.hidden=false;">` : ''}
+    <div class="aicon-fb aicon" style="background:${color}"${ok ? ' hidden' : ''}>${sym.slice(0,2)}</div>
   </div>`;
 }
 
@@ -2262,6 +2261,10 @@ function fmtChartLabel(ts, kind){
   if(kind === 'hour') return String(d.getUTCHours()).padStart(2,'0')+':00';
   if(kind === 'day')  return d.getUTCDate()+' '+MONTHS_ABBR[d.getUTCMonth()];
   return MONTHS_ABBR[d.getUTCMonth()]+" '"+String(d.getUTCFullYear()).slice(2);
+}
+function dayLabel(ts){
+  const d = new Date(ts);
+  return `${d.getDate()} ${MONTHS_ABBR[d.getMonth()]} '${String(d.getFullYear()).slice(2)}`;
 }
 function fmtChartRange(t0, t1){
   const f = t => { const d = new Date(t);
@@ -3519,18 +3522,15 @@ function openDetail(type, assetIdx){
   detailState = { type, idx: assetIdx };
   const seq = ++detailSeq;
 
-  // Logo: try TradingView CDN, fallback to coloured icon
+  // Logo, or a coloured icon with the symbol
   const logoEl = document.getElementById('dLogo');
   const iconEl = document.getElementById('dIcon');
   iconEl.style.background = asset.color;
   iconEl.textContent = asset.symbol.slice(0,4);
-  if(type === 'crypto'){
-    logoEl.src = `https://s3-symbol-logo.tradingview.com/crypto/XTVC${asset.symbol}--small.svg`;
-  } else {
-    logoEl.src = `https://s3-symbol-logo.tradingview.com/${asset.symbol.toLowerCase()}--small.svg`;
-  }
-  logoEl.hidden = false;
-  iconEl.hidden = true;
+  const logo = type === 'crypto' && cryptoLogos[asset.symbol];
+  if(logo) logoEl.src = logo; else logoEl.removeAttribute('src');
+  logoEl.hidden = !logo;
+  iconEl.hidden = !!logo;
 
   document.getElementById('dSym').textContent  = asset.symbol;
   document.getElementById('dName').textContent = asset.name;
@@ -3766,10 +3766,7 @@ async function fetchDetailChart(type, asset, firstDate){
       {signal: AbortSignal.timeout(10000)});
     if(!r.ok) return {};
     const data = await r.json();
-    const labels = data.map(d => {
-      const dt = new Date(d[0]);
-      return `${dt.getDate()} ${dt.toLocaleString('en-US',{month:'short'})}`;
-    });
+    const labels = data.map(d => dayLabel(d[0]));
     const prices = data.map(d => parseFloat(d[4])); // close price
     return {labels, prices, currency:'USDT'};
   } else {
@@ -3777,7 +3774,7 @@ async function fetchDetailChart(type, asset, firstDate){
                            : Date.now() - 30*86400000;
     const {bars} = await yahooDaily(asset.symbol,
       `period1=${Math.floor(from/1000)}&period2=${Math.floor(Date.now()/1000)}`);
-    const labels = bars.map(b => { const d = new Date(b[0]); return `${d.getDate()} ${MONTHS_ABBR[d.getMonth()]}`; });
+    const labels = bars.map(b => dayLabel(b[0]));
     return {labels, prices: bars.map(b => b[1]), currency:'IDR'};
   }
 }
@@ -3990,6 +3987,8 @@ function renderDetailChart(labels, prices, currency){
           grid:{display:false},
           ticks:{
             color: tickColor, font:{size:9},
+            // Long ranges: month and year. The tooltip keeps the full date.
+            callback(v){ const l = this.getLabelForValue(v); return labels.length > 180 ? l.replace(/^\d+ /, '') : l; },
             maxTicksLimit: 6, maxRotation:0
           }
         },
