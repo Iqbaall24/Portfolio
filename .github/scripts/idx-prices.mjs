@@ -26,6 +26,27 @@ async function daily(yahoo){
   throw error;
 }
 
+// Shares outstanding, so the page can show market cap = shares x latest price.
+// A missing number is left out; the page then shows a dash.
+const YAHOO = 'https://query1.finance.yahoo.com';
+const UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'};
+const get = (url, headers = {}) => fetch(url, {headers: {...UA, ...headers}, signal: AbortSignal.timeout(15000)});
+async function sharesFromQuotes(list){ // one request for all, needs Yahoo's cookie and crumb
+  const cookie = (await get('https://fc.yahoo.com/')).headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  const crumb  = await (await get(YAHOO + '/v1/test/getcrumb', {cookie})).text();
+  const r = await get(`${YAHOO}/v7/finance/quote?symbols=${list.join(',')}&crumb=${encodeURIComponent(crumb)}`, {cookie});
+  if(!r.ok) throw new Error('quote HTTP ' + r.status);
+  return Object.fromEntries((await r.json()).quoteResponse.result.map(q =>
+    [q.symbol, {shares: q.sharesOutstanding, cap: q.marketCap, price: q.regularMarketPrice, delay: q.exchangeDataDelayedBy}]));
+}
+async function sharesFromReports(yahoo){ // latest company report
+  const now = Math.floor(Date.now() / 1000);
+  const r = await get(`${YAHOO}/ws/fundamentals-timeseries/v1/finance/timeseries/${yahoo}?symbol=${yahoo}&type=quarterlyOrdinarySharesNumber,annualOrdinarySharesNumber&period1=${now - 3*366*86400}&period2=${now}`);
+  if(!r.ok) throw new Error('reports HTTP ' + r.status);
+  return (await r.json()).timeseries.result.flatMap(x => x.quarterlyOrdinarySharesNumber || x.annualOrdinarySharesNumber || [])
+    .filter(Boolean).sort((a, b) => a.asOfDate.localeCompare(b.asOfDate)).at(-1)?.reportedValue.raw;
+}
+
 const symbols = {}, failed = [];
 for(const [sym, yahoo] of Object.entries(tickers)){
   try{
@@ -33,6 +54,15 @@ for(const [sym, yahoo] of Object.entries(tickers)){
     const s = symbols[sym];
     console.log(sym, s.price, new Date(s.time * 1000).toISOString(), s.bars.length + ' days');
   }catch(e){ failed.push(sym); console.log(sym, 'FAILED', e.message); }
+}
+const stocks = Object.entries(tickers).filter(([sym]) => sym !== 'IDR=X' && symbols[sym]);
+const quotes = await sharesFromQuotes(stocks.map(([, y]) => y)).catch(e => (console.log('quotes FAILED', e.message), {}));
+for(const [sym, yahoo] of stocks){
+  const q = quotes[yahoo];
+  const reported = await sharesFromReports(yahoo).catch(e => (console.log(sym, e.message), undefined));
+  const shares = q?.shares || (q?.cap && q.price ? q.cap / q.price : 0) || reported;
+  if(shares > 0) symbols[sym].shares = Math.round(shares);
+  console.log(sym, 'shares', shares, '| quote', JSON.stringify(q), '| report', reported);
 }
 // Keep the last good file rather than publish a mostly empty one
 if(failed.length > Object.keys(tickers).length / 2) throw new Error('too many failures: ' + failed.join(', '));
