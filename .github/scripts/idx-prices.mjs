@@ -29,7 +29,7 @@ async function daily(yahoo){
 // Shares outstanding, so the page can show market cap = shares x latest price.
 // A missing number is left out; the page then shows a dash.
 const YAHOO = 'https://query1.finance.yahoo.com';
-const UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36'};
+const UA = {'User-Agent': 'Mozilla/5.0'};
 const get = (url, headers = {}) => fetch(url, {headers: {...UA, ...headers}, signal: AbortSignal.timeout(15000)});
 async function sharesFromQuotes(list){ // one request for all, needs Yahoo's cookie and crumb
   const cookie = (await get('https://fc.yahoo.com/')).headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
