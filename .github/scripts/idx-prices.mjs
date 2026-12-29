@@ -37,7 +37,7 @@ async function sharesFromQuotes(list){ // one request for all, needs Yahoo's coo
   const r = await get(`${YAHOO}/v7/finance/quote?symbols=${list.join(',')}&crumb=${encodeURIComponent(crumb)}`, {cookie});
   if(!r.ok) throw new Error('quote HTTP ' + r.status);
   return Object.fromEntries((await r.json()).quoteResponse.result.map(q =>
-    [q.symbol, {shares: q.sharesOutstanding, cap: q.marketCap, price: q.regularMarketPrice, delay: q.exchangeDataDelayedBy}]));
+    [q.symbol, {cap: q.marketCap, price: q.regularMarketPrice}]));
 }
 async function sharesFromReports(yahoo){ // latest company report
   const now = Math.floor(Date.now() / 1000);
@@ -60,7 +60,8 @@ const quotes = await sharesFromQuotes(stocks.map(([, y]) => y)).catch(e => (cons
 for(const [sym, yahoo] of stocks){
   const q = quotes[yahoo];
   const reported = await sharesFromReports(yahoo).catch(e => (console.log(sym, e.message), undefined));
-  const shares = q?.shares || (q?.cap && q.price ? q.cap / q.price : 0) || reported;
+  // Not q.shares: Yahoo has it wrong for some stocks (BBNI counts one share class only)
+  const shares = (q?.cap && q.price ? q.cap / q.price : 0) || reported;
   if(shares > 0) symbols[sym].shares = Math.round(shares);
   console.log(sym, 'shares', shares, '| quote', JSON.stringify(q), '| report', reported);
 }

@@ -24,6 +24,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/api/portfolio') return await portfolio(request, env, url);
+      if (url.pathname === '/api/idx' && request.method === 'GET') return json(await idxPrices());
     } catch (e) {
       console.error(JSON.stringify({message: 'portfolio request failed', method: request.method, error: String(e)}));
       return json({error: 'Server error'}, 500);
@@ -34,6 +35,28 @@ export default {
     return send('Not found', 'text/plain', 404);
   },
 };
+
+// Latest IDX prices. Browsers may not ask Yahoo themselves (CORS), so the Worker does,
+// at most once a minute per stock. Yahoo itself runs 10 minutes behind the exchange.
+// The tickers come from the page, so there is one list to keep.
+const TICKERS = [...page.match(/const IDX_TICKERS = \{([^}]*)\}/)[1].matchAll(/(\w+):\s*'([^']+)'/g)];
+async function idxPrices() {
+  const symbols = {};
+  await Promise.allSettled(TICKERS.map(async ([, sym, yahoo]) => {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${yahoo}?interval=1d&range=5d`, {
+      headers: {'User-Agent': 'Mozilla/5.0'}, signal: AbortSignal.timeout(8000),
+      cf: {cacheEverything: true, cacheTtlByStatus: {'200-299': 55, '300-599': 0}},
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const res = (await r.json()).chart.result[0], close = res.indicators.quote[0].close ?? [];
+    const bars = (res.timestamp ?? []).map((t, i) => [t, close[i]]).filter(b => b[1] > 0);
+    if (res.meta.regularMarketPrice > 0 && bars.length) symbols[sym] = {price: res.meta.regularMarketPrice, time: res.meta.regularMarketTime, bars};
+  })).then(all => {
+    const failed = all.filter(x => x.status === 'rejected');
+    if (failed.length) console.warn(JSON.stringify({message: 'IDX prices missing', count: failed.length, error: String(failed[0].reason)}));
+  });
+  return {updated: Date.now(), symbols};
+}
 
 const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
 
