@@ -643,7 +643,7 @@ html{background:var(--bg);} body{background:none;-webkit-tap-highlight-color:tra
 .t-up{color:var(--green);} .t-down{color:var(--red);} .t-mid{color:var(--gold);} .n-card.t-up,.n-card.t-down,.n-card.t-mid,.n-bar{color:var(--fg);}
 .n-bar.t-up b{color:var(--green);} .n-bar.t-down b{color:var(--red);} .n-bar.t-mid b{color:var(--gold);} .n-bar.t-up i{background:var(--green);} .n-bar.t-down i{background:var(--red);} .n-bar.t-mid i{background:var(--gold);}
 .n-fold{margin-top:16px;} .n-fold summary{cursor:pointer;padding:14px 20px;border-radius:var(--r);background:var(--bg-card);box-shadow:inset 0 0 0 1px var(--rim);font-size:15px;font-weight:600;} .n-fold[open] summary{margin-bottom:10px;}
-.n-live{margin-bottom:12px;}
+.n-live{margin-bottom:12px;} #newsLive{font-variant-numeric:tabular-nums;} .n-status{display:flex;align-items:center;gap:8px;margin:0 4px 10px;font-size:13px;color:var(--fg2);} .n-status .dot{background:var(--gold);} .n-status .dot.pulse{background:var(--green);}
 @media(max-width:700px){ .n-card{padding:16px;} .n-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);} }
 
 /* What the summary covers */
@@ -1868,32 +1868,50 @@ function setCryptoPrice(sym, price, rollingPct){
   priceTime = Date.now();
 }
 
-async function fetchCryptoPrices(){ // REST snapshot, so prices show before the first tick
+// Binance's main address is blocked on some networks; its public market data
+// mirror answers the same requests. The one that worked last goes first.
+const BINANCE = ['https://api.binance.com', 'https://data-api.binance.vision'];
+const STREAMS = ['wss://stream.binance.com:9443', 'wss://data-stream.binance.vision'];
+async function binance(path){
+  let err;
+  for(const host of [...BINANCE]){
+    try{
+      const r = await fetch(host + path, {signal: AbortSignal.timeout(8000)});
+      if(r.status === 403 || r.status === 451 || r.status >= 500) throw new Error('Binance ' + r.status);
+      if(host !== BINANCE[0]) BINANCE.reverse();
+      return r;
+    }catch(e){ err = e; }
+  }
+  throw err;
+}
+
+async function fetchCryptoPrices(){ // REST: before the first tick, and whenever ticks stop
   try{
-    const q = encodeURIComponent(JSON.stringify(CRYPTO_SYMS.map(s => s+'USDT')));
-    const r = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${q}`,
-      {signal: AbortSignal.timeout(8000)});
-    if(!r.ok) return;
+    const r = await binance('/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(CRYPTO_SYMS.map(s => s+'USDT'))));
+    if(!r.ok) return false;
     (await r.json()).forEach(d =>
       setCryptoPrice(d.symbol.replace('USDT',''), parseFloat(d.lastPrice), parseFloat(d.priceChangePercent)));
     saveCache(); recalc();
-  }catch(e){}
+    return true;
+  }catch(e){ return false; }
 }
 
 let wsConn = null;
 let wsReady = false;
 let wsTimer = null;
+let wsSince = 0, lastTick = 0; // when this connection started, when a price last came in over any
 function connectWebSocket(){
   clearTimeout(wsTimer);
   const old = wsConn;
   wsConn = null; // the old socket's handlers now ignore themselves, so it cannot reconnect too
   if(old) old.close();
   wsReady = false;
+  wsSince = Date.now();
   setBannerStatus('offline','Connecting…');
 
   const streams = CRYPTO_SYMS.map(s => s.toLowerCase()+'usdt@ticker').join('/');
   let ws;
-  try{ ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`); }
+  try{ ws = new WebSocket(`${STREAMS[0]}/stream?streams=${streams}`); }
   catch(e){ setBannerStatus('cached','WS N/A'); return; }
   wsConn = ws;
 
@@ -1903,28 +1921,45 @@ function connectWebSocket(){
     try{
       const d = JSON.parse(evt.data).data;
       setCryptoPrice(d.s.replace('USDT',''), parseFloat(d.c), parseFloat(d.P));
+      if(Date.now() - lastTick > 10000) setBannerStatus('live','LIVE');
+      lastTick = Date.now();
       scheduleRender();
     }catch(e){}
   };
   ws.onclose = () => { // also fires after an error
     if(ws !== wsConn) return;
     wsReady = false;
+    if(lastTick < wsSince) STREAMS.reverse(); // never delivered: try the other address
     setBannerStatus('cached','Reconnecting…');
     wsTimer = setTimeout(connectWebSocket, 5000);
   };
 }
 
+// A connection can go silent without closing (sleep, a phone in a pocket, some
+// networks). Without ticks, ask for prices every 5 s and reconnect after 20 s.
+const priceAge = () => priceTime ? Date.now() - priceTime : Infinity;
+async function watchPrices(){
+  if(document.hidden || Date.now() - lastTick < 10000) return;
+  if(Date.now() - Math.max(wsSince, lastTick) > 20000){
+    if(lastTick < wsSince) STREAMS.reverse();
+    connectWebSocket();
+  }
+  if(await fetchCryptoPrices()){ if(Date.now() - lastTick > 10000) setBannerStatus('live','LIVE · every 5 s'); }
+  else if(priceAge() > 30000){ setBannerStatus('cached','Prices delayed'); recalc(); }
+}
+
 // Redraw at most once a second, and never between mouse-down and mouse-up:
-// replacing a row mid-click makes the browser drop the click.
-let renderTimer = null, pointerDown = false, lastCacheSave = 0;
-document.addEventListener('pointerdown', () => { pointerDown = true; });
+// replacing a row mid-click makes the browser drop the click. A right-click or a
+// drag may never report its mouse-up, so a press only counts for 2 seconds.
+let renderTimer = null, pointerDown = 0, lastCacheSave = 0;
+document.addEventListener('pointerdown', () => { pointerDown = Date.now(); });
 ['pointerup','pointercancel'].forEach(ev =>
-  document.addEventListener(ev, () => setTimeout(() => { pointerDown = false; }, 50)));
+  document.addEventListener(ev, () => setTimeout(() => { pointerDown = 0; }, 50)));
 function scheduleRender(){
   if(renderTimer) return;
   renderTimer = setTimeout(() => {
     renderTimer = null;
-    if(pointerDown){ scheduleRender(); return; }
+    if(Date.now() - pointerDown < 2000){ scheduleRender(); return; }
     if(Date.now() - lastCacheSave > 10000){ lastCacheSave = Date.now(); saveCache(); }
     recalc();
   }, 1000);
@@ -2274,10 +2309,10 @@ const nowLinePlugin = {
 
 // ─── REAL HISTORICAL CHART (Binance klines) ───
 async function binKlines(symbol, interval, limit, startTime, endTime){
-  let url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
-  if(startTime) url += `&startTime=${startTime}`;
-  if(endTime)   url += `&endTime=${endTime}`;
-  const r = await fetch(url, {signal: AbortSignal.timeout(10000)});
+  let path = `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+  if(startTime) path += `&startTime=${startTime}`;
+  if(endTime)   path += `&endTime=${endTime}`;
+  const r = await binance(path);
   if(!r.ok) throw new Error('klines '+r.status);
   return r.json(); // [[openTime,open,high,low,close,...], ...]
 }
@@ -2834,7 +2869,7 @@ function newsBlock(b){
     : `<section class="n-sec">${b.title ? `<h2>${inlineText(b.title)}</h2>` : ''}${body}</section>`;
 }
 const newsDay = t => new Date(t).toLocaleString('en-GB', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
-const newsTime = t => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit'}) + ' WIB';
+const newsTime = (t, sec) => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', ...(sec && {second: '2-digit'})}) + ' WIB';
 const newsMeta = e => esc(`${NEWS_KINDS[e.kind] || e.topic} · ${newsDay(e.published_at)}, ${newsTime(e.published_at)}`);
 const newsRow = e => `<a class="n-item" href="#news/${esc(encodeURIComponent(e.id))}"><span class="n-note">${newsMeta(e)}</span>
   <strong>${esc(e.title)}</strong>${e.summary ? `<span class="n-sum">${inlineText(e.summary)}</span>` : ''}</a>`;
@@ -2949,7 +2984,9 @@ function newsLiveHTML(){
       ${row('MA9', `${fUSD(now.ma9)} ${away(now.ma9)}`)}${row('MA21', `${fUSD(now.ma21)} ${away(now.ma21)}`)}${row('RSI 14', now.rsi.toFixed(1))}
       ${row('MACD histogram', `${col(now.hist)}${now.hist >= 0 ? '+' : '−'}${fInt(Math.abs(now.hist))}</span>`)}
       <p class="n-note">Percentages: price against each average.</p></div>`);
-  return `<div class="metrics quad n-live">${top}</div><div class="n-grid n-duo">${cards.join('')}</div>`;
+  const late = priceAge() > 30000;
+  const status = `<p class="n-status"><i class="dot${late ? '' : ' pulse'}"></i>${late ? 'Prices delayed, last update' : 'Live, updated'} ${newsTime(priceTime || Date.now(), true)}</p>`;
+  return `${status}<div class="metrics quad n-live">${top}</div><div class="n-grid n-duo">${cards.join('')}</div>`;
 }
 function renderNews(){
   const html = newsHTML(), n = newsHome?.brief?.body?.live;
@@ -3997,9 +4034,7 @@ async function fetchDetailChart(type, asset, firstDate){
       limit = Math.min(1000, Math.max(10, days));
     }
 
-    const r = await fetch(
-      `https://api.binance.com/api/v3/klines?symbol=${sym}&interval=1d&limit=${limit}`,
-      {signal: AbortSignal.timeout(10000)});
+    const r = await binance(`/api/v3/klines?symbol=${sym}&interval=1d&limit=${limit}`);
     if(!r.ok) return {};
     const data = await r.json();
     const labels = data.map(d => dayLabel(d[0]));
@@ -4030,10 +4065,7 @@ async function fetchAnalysis(type, asset, seq){
 
     if(type === 'crypto'){
       const sym = asset.symbol;
-      const r = await fetch(
-        `https://api.binance.com/api/v3/klines?symbol=${sym}USDT&interval=1d&limit=60`,
-        { signal: AbortSignal.timeout(10000) }
-      );
+      const r = await binance(`/api/v3/klines?symbol=${sym}USDT&interval=1d&limit=60`);
       if(!r.ok) throw new Error('Binance klines failed');
       const data = await r.json();
       closes = data.map(k => parseFloat(k[4])); // index 4 = daily close
@@ -4248,7 +4280,7 @@ document.getElementById('refreshBtn').addEventListener('click', () => {
   fetchDayOpen();
   buildChartData();
   fetchCryptoPrices();
-  if(!wsReady) connectWebSocket();
+  if(!wsReady || Date.now() - lastTick > 10000) connectWebSocket();
   toast('Updating prices…');
 });
 document.querySelectorAll('.dchip').forEach(c => c.addEventListener('click', function(){
@@ -4376,8 +4408,8 @@ function initClock(){
   initClock();
   setSyncState('');
   syncNow();
-  document.addEventListener('visibilitychange', () => { if(!document.hidden) syncNow(); });
-  window.addEventListener('online', syncNow);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden){ syncNow(); watchPrices(); } });
+  window.addEventListener('online', () => { syncNow(); watchPrices(); });
 
   // Fetch rates
   fetchUSDTIDR();
@@ -4402,5 +4434,6 @@ function initClock(){
   // Binance: REST snapshot first, then live ticks
   fetchCryptoPrices();
   connectWebSocket();
+  setInterval(watchPrices, 5000);
 })();
 </script>
