@@ -643,7 +643,7 @@ html{background:var(--bg);} body{background:none;-webkit-tap-highlight-color:tra
 .t-up{color:var(--green);} .t-down{color:var(--red);} .t-mid{color:var(--gold);} .n-card.t-up,.n-card.t-down,.n-card.t-mid,.n-bar{color:var(--fg);}
 .n-bar.t-up b{color:var(--green);} .n-bar.t-down b{color:var(--red);} .n-bar.t-mid b{color:var(--gold);} .n-bar.t-up i{background:var(--green);} .n-bar.t-down i{background:var(--red);} .n-bar.t-mid i{background:var(--gold);}
 .n-fold{margin-top:16px;} .n-fold summary{cursor:pointer;padding:14px 20px;border-radius:var(--r);background:var(--bg-card);box-shadow:inset 0 0 0 1px var(--rim);font-size:15px;font-weight:600;} .n-fold[open] summary{margin-bottom:10px;}
-.n-live{margin-bottom:12px;} #newsLive{font-variant-numeric:tabular-nums;} .n-status{display:flex;align-items:center;gap:8px;margin:0 4px 10px;font-size:13px;color:var(--fg2);} .n-status .dot{background:var(--gold);} .n-status .dot.pulse{background:var(--green);}
+.n-live{margin-bottom:12px;} .n-moves .n-card{margin-top:12px;} #newsLive{font-variant-numeric:tabular-nums;} .n-status{display:flex;align-items:center;gap:8px;margin:0 4px 10px;font-size:13px;color:var(--fg2);} .n-status .dot{background:var(--gold);} .n-status .dot.pulse{background:var(--green);}
 @media(max-width:700px){ .n-card{padding:16px;} .n-row{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);} }
 
 /* What the summary covers */
@@ -1681,18 +1681,24 @@ function portfolioTotals(){
 }
 
 // ─── FETCH USDT/IDR RATE ───
+// Binance's own USDT/IDR market, live with the other prices. CoinGecko, once a
+// minute, only while Binance gives none; the page names the one in use.
+let rateSource = '', rateTick = 0, geckoAsked = 0;
+function setRate(rate, source){
+  if(!(rate > 0)) return;
+  usdtIDR = rate; rateSource = source;
+  if(source === 'Binance') rateTick = Date.now();
+}
 async function fetchUSDTIDR(){
   try{
-    const r = await fetch(
-      'https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=idr',
-      {signal: AbortSignal.timeout(8000)});
-    if(r.ok){
-      const d = await r.json();
-      if(d.tether && d.tether.idr > 0){
-        usdtIDR = d.tether.idr;
-        saveCache(); recalc();
-      }
-    }
+    const r = await binance('/api/v3/ticker/24hr?symbol=USDTIDR'), d = r.ok ? await r.json() : {};
+    if(d.symbol === 'USDTIDR' && d.count > 0){ setRate(parseFloat(d.lastPrice), 'Binance'); saveCache(); recalc(); return; }
+  }catch(e){}
+  if(Date.now() - rateTick < 60000 || Date.now() - geckoAsked < 50000) return;
+  geckoAsked = Date.now();
+  try{
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=idr', {signal: AbortSignal.timeout(8000)});
+    if(r.ok){ setRate((await r.json()).tether?.idr, 'CoinGecko'); saveCache(); recalc(); }
   }catch(e){}
 }
 
@@ -1762,7 +1768,7 @@ function readIDXFile(){
   return idxFile.load;
 }
 // Signed in on Cloudflare: the latest price through our own Worker, shared by all stocks of one refresh
-let idxLive = null;
+let idxLive = null, usdIDR = 0; // usdIDR: the bank rate, for the IHSG & MSCI scenario
 async function liveDaily(sym){
   if(!idxLive || Date.now() - idxLive.at > 30000){
     idxLive = {at: Date.now(), load: fetch('/api/idx', {signal: AbortSignal.timeout(12000)})
@@ -1812,7 +1818,8 @@ async function yahooDaily(sym, query){
 async function fetchIDXData(){
   idxAsked = Date.now();
   setIDXStatus('IDX · Updating…');
-  let okCount = 0;
+  let okCount = 0, at = 0;
+  if(CLOUD) liveDaily('USDIDR').then(({meta}) => { usdIDR = meta.regularMarketPrice; }).catch(() => {});
   readIDXFile().then(({symbols}) => {
     for(const sym in symbols) if(symbols[sym].shares > 0) idxShares[sym] = symbols[sym].shares;
     saveCache(); renderTables();
@@ -1823,6 +1830,7 @@ async function fetchIDXData(){
     if(!(price > 0)) return;
     idxPrices[sym] = Math.round(price);
     okCount++;
+    at = Math.max(at, (meta.regularMarketTime || 0) * 1000);
     // Previous close = last bar before the current session. Not
     // meta.chartPreviousClose: that is the close before the whole 5-day range.
     const day    = jakartaDay((meta.regularMarketTime || Date.now()/1000) * 1000);
@@ -1834,7 +1842,7 @@ async function fetchIDXData(){
 
   if(okCount > 0){
     saveCache();
-    setIDXStatus(isIDXMarketOpen() ? 'IDX · Market open · Yahoo, 10+ min delay' : 'IDX · Last Close · Yahoo');
+    setIDXStatus((isIDXMarketOpen() ? 'IDX · Market open · Yahoo, delayed ~10 min' : 'IDX · Last Close · Yahoo') + (at ? ' · ' + newsTime(at) : ''));
   } else {
     setIDXStatus(Object.keys(idxPrices).length ? 'IDX · Last Close (cached)' : 'IDX · Data unavailable');
   }
@@ -1872,7 +1880,7 @@ function setCryptoPrice(sym, price, rollingPct){
 // Binance's main address is blocked on some networks; its public market data
 // mirror answers the same requests. The one that worked last goes first.
 const BINANCE = ['https://api.binance.com', 'https://data-api.binance.vision'];
-const STREAMS = ['wss://stream.binance.com:9443', 'wss://data-stream.binance.vision'];
+const STREAMS = ['wss://stream.binance.com:443', 'wss://data-stream.binance.vision'];
 async function binance(path){
   let err;
   for(const host of [...BINANCE]){
@@ -1907,10 +1915,11 @@ function connectWebSocket(){
   wsConn = null; // the old socket's handlers now ignore themselves, so it cannot reconnect too
   if(old) old.close();
   wsReady = false;
+  if(wsSince && lastTick < wsSince) STREAMS.reverse(); // the last one never delivered: try the other address
   wsSince = Date.now();
   setBannerStatus('offline','Connecting…');
 
-  const streams = CRYPTO_SYMS.map(s => s.toLowerCase()+'usdt@ticker').join('/');
+  const streams = [...CRYPTO_SYMS.map(s => s.toLowerCase()+'usdt'), 'usdtidr'].map(s => s+'@ticker').join('/');
   let ws;
   try{ ws = new WebSocket(`${STREAMS[0]}/stream?streams=${streams}`); }
   catch(e){ setBannerStatus('cached','WS N/A'); return; }
@@ -1921,6 +1930,7 @@ function connectWebSocket(){
     if(ws !== wsConn) return;
     try{
       const d = JSON.parse(evt.data).data;
+      if(d.s === 'USDTIDR'){ if(d.n > 0) setRate(parseFloat(d.c), 'Binance'); scheduleRender(); return; }
       setCryptoPrice(d.s.replace('USDT',''), parseFloat(d.c), parseFloat(d.P));
       if(Date.now() - lastTick > 10000) setBannerStatus('live','LIVE');
       lastTick = Date.now();
@@ -1930,14 +1940,13 @@ function connectWebSocket(){
   ws.onclose = () => { // also fires after an error
     if(ws !== wsConn) return;
     wsReady = false;
-    if(lastTick < wsSince) STREAMS.reverse(); // never delivered: try the other address
     setBannerStatus('cached','Reconnecting…');
     wsTimer = setTimeout(connectWebSocket, 5000);
   };
 }
 
 // A connection can go silent without closing (sleep, a phone in a pocket, some
-// networks). Without ticks, ask for prices every 5 s and reconnect after 20 s.
+// networks). Without ticks, ask for prices every 5 s and reconnect after 10 to 20 s.
 const priceAge = () => priceTime ? Date.now() - priceTime : Infinity;
 let openDay = new Date().getUTCDay(), idxAsked = 0;
 async function watchPrices(){
@@ -1945,10 +1954,10 @@ async function watchPrices(){
   if(openDay !== new Date().getUTCDay()){ openDay = new Date().getUTCDay(); newsDays = {}; fetchDayOpen(); } // 07:00 WIB: a new day starts
   if(Date.now() - idxAsked > 90000){ fetchIDXData(); fetchUSDTIDR(); } // the tab was asleep
   if(Date.now() - lastTick < 10000) return;
-  if(Date.now() - Math.max(wsSince, lastTick) > 20000){
-    if(lastTick < wsSince) STREAMS.reverse();
+  if(Date.now() - Math.max(wsSince, lastTick) > (lastTick < wsSince ? 10000 : 20000)){
     connectWebSocket();
   }
+  fetchUSDTIDR();
   if(await fetchCryptoPrices()){ if(Date.now() - lastTick > 10000) setBannerStatus('live','LIVE · every 5 s'); }
   else if(priceAge() > 30000){ setBannerStatus('cached','Prices delayed'); recalc(); }
 }
@@ -2052,7 +2061,7 @@ function updateBanner(t){
   document.getElementById('pfTs').textContent = priceTime
     ? 'Updated ' + new Date(priceTime).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
     : '—';
-  document.getElementById('pfUSDTIDR').textContent = `USDT/IDR ${fInt(usdtIDR)}`;
+  document.getElementById('pfUSDTIDR').textContent = `USDT/IDR ${fInt(usdtIDR)}${rateSource ? ' · ' + rateSource : ''}`;
 }
 
 // ─── CHART % CHANGE ───
@@ -2822,6 +2831,8 @@ function tradedAssets(){ return byType((a, type) => a.trades.length ? assetRetur
 //   {symbol, close, change, ma9, ma21, rsi, ath, low, probs: {bull, range, bear},
 //    levels: [[name, price], ...], curve: [[price, score -1..1], ...],
 //    bullTrigger, bearTrigger, rangeLow, bearInvalid}
+// live, in an IHSG & MSCI entry: {foreign_week_idr: net foreign flow of the last 5 trading
+//    days in rupiah, minus when selling, foreign_week_to: 'YYYY-MM-DD' the last of those days}
 const NEWS_KINDS = {brief: 'Research brief', btc: 'BTC daily', idx: 'IHSG & MSCI', weekly: 'BTC weekly', alert: 'Breaking', research: 'Research'};
 let newsId = '', newsKind = '', newsHome = null, newsEntry = null, newsAt = {}, newsError = '', newsSeq = 0;
 async function loadNews(force){
@@ -2980,6 +2991,29 @@ function liveStatus(){
   const late = priceAge() > 30000;
   return `<p class="n-status"><i class="dot${late ? '' : ' pulse'}"></i>${late ? 'Prices delayed, last update' : 'Live, updated'} ${newsTime(priceTime || Date.now(), true)}</p>`;
 }
+// IHSG & MSCI: the newest entry's probabilities, moved 5 points by each rule that holds.
+// The points come out of the base case. What MSCI says is left to the written analysis.
+function msciScenario(){
+  const e = newsHome?.msci, was = {};
+  arr(e?.body?.blocks).filter(b => b.type === 'bars').forEach(b => arr(b.items).forEach(i => { was[caseOf(i.label)] ??= +i.pct; }));
+  if(!(was.bull >= 0 && was.range >= 0 && was.bear >= 0)) return null;
+  // Rules look at a close, so until 16:15 WIB today's price does not count yet
+  const c = idxChanges.IHSG, wib = new Date(Date.now() + 7*3600000), open = c?.day === jakartaDay() && wib.getUTCHours()*60 + wib.getUTCMinutes() < 975;
+  const ihsg = idxPrices.IHSG > 0 && c ? idxPrices.IHSG - (open ? c.amt : 0) : null;
+  const live = e.body.live, week = Number.isFinite(live?.foreign_week_idr) ? live.foreign_week_idr : null;
+  const flow = week === null ? null : `Net ${week < 0 ? 'sell' : 'buy'} Rp${(Math.abs(week)/1e12).toFixed(2)} T`;
+  const rules = [
+    ['USD/IDR above 19,000', 'bear', usdIDR ? fInt(usdIDR) : null, usdIDR > 19000],
+    ['IHSG close below 5,000', 'bear', ihsg && fInt(ihsg), ihsg && ihsg < 5000],
+    ['IHSG close above 5,400', 'bull', ihsg && fInt(ihsg), ihsg && ihsg > 5400],
+    ['Foreign net sell over Rp1 T in a week', 'bear', flow, week < -1e12],
+    ['Foreign net buy over Rp1 T in a week', 'bull', flow, week > 1e12]];
+  const pr = {...was};
+  rules.forEach(r => { if(r[3]){ const n = Math.min(5, pr.range); pr[r[1]] += n; pr.range -= n; } });
+  return {pr, html: `<div class="n-card"><div class="n-head"><strong>What moves it</strong></div>${rules.map(([l, to, v, on]) =>
+      `<div class="n-row"><span>${l}: ${to} +5</span><span><p>${v ?? 'No figure yet'} <b class="${on ? (to === 'bull' ? 'pos' : 'neg') : 'n-note'}">${on ? 'On' : 'Off'}</b></p></span></div>`).join('')}</div>
+    <p class="n-foot">Starts from the newest IHSG &amp; MSCI entry (${newsDay(e.published_at)}). Points come out of the base case. USD/IDR and IHSG: Yahoo, delayed ~10 min. Foreign flow: from that entry. Statements by MSCI are weighed in the written analysis.</p>`};
+}
 // An open entry: live prices of what it is about, and its bull/range/bear moved to now.
 // Changed in place, so a selection or an opened section stays as it is.
 function renderEntryLive(e){
@@ -2988,8 +3022,9 @@ function renderEntryLive(e){
   const chg = v => v == null ? '' : `<span class="${v >= 0 ? 'pos' : 'neg'}">${fPct(v)}</span> `;
   setHTML('newsNow', coins.length || stocks.length ? `${coins.length ? liveStatus() : ''}<div class="metrics quad n-live">${
     coins.map(x => liveStat(x + ' now', fUSD(livePrices[x]), chg(livePriceChanges[x]) + 'today, since 07:00 WIB')).join('')}${
-    stocks.map(x => liveStat(x + ' now', fInt(idxPrices[x]), chg(idxChanges[x]?.pct) + (isIDXMarketOpen() ? 'today, 10+ min delay' : 'last trading day'))).join('')}</div>` : '');
-  const follows = !!symbol && words.includes(symbol), pr = follows ? liveScenario()?.pr : null;
+    stocks.map(x => liveStat(x + ' now', fInt(idxPrices[x]), chg(idxChanges[x]?.pct) + (isIDXMarketOpen() ? 'today, delayed ~10 min' : 'last trading day'))).join('')}</div>` : '');
+  const msci = words.includes('MSCI') ? msciScenario() : null;
+  const follows = !!symbol && words.includes(symbol), pr = msci?.pr || (follows ? liveScenario()?.pr : null);
   document.querySelectorAll('#view-news .n-sec, #view-news .n-fold').forEach(sec => {
     const marks = [...sec.querySelectorAll('[data-case]')].filter(x => x.dataset.case);
     if(new Set(marks.map(x => x.dataset.case)).size < 3) return;
@@ -3001,9 +3036,10 @@ function renderEntryLive(e){
       el.querySelector('small').textContent = pr ? `published ${el.dataset.was}%` : '';
     });
     let p = sec.querySelector('.n-moves');
-    if(!p){ p = document.createElement('p'); p.className = 'n-foot n-moves'; sec.append(p); }
-    p.textContent = pr ? `Live: moves with the ${symbol} price, using the model of the newest brief (${newsDay(newsHome.brief.published_at)}). The written analysis stays as published.`
-      : follows ? 'Published figures. Live ones appear once prices load.' : 'Fixed figures from the analysis. They depend on events or a valuation, not on a live price.';
+    if(!p){ p = document.createElement('div'); p.className = 'n-moves'; sec.append(p); }
+    const html = msci ? msci.html : `<p class="n-foot">${pr ? `Live: moves with the ${esc(symbol)} price, using the model of the newest brief (${newsDay(newsHome.brief.published_at)}). The written analysis stays as published.`
+      : follows ? 'Published figures. Live ones appear once prices load.' : 'Fixed figures from the analysis. They depend on events or a valuation, not on a live price.'}</p>`;
+    if(p.dataset.html !== html){ p.dataset.html = html; p.innerHTML = html; }
   });
 }
 function newsLiveHTML(){

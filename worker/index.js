@@ -39,8 +39,8 @@ export default {
 
 // Latest IDX prices. Browsers may not ask Yahoo themselves (CORS), so the Worker does,
 // at most once a minute per stock. Yahoo itself runs 10 minutes behind the exchange.
-// The tickers come from the page, so there is one list to keep.
-const TICKERS = [...page.match(/const IDX_TICKERS = \{([^}]*)\}/)[1].matchAll(/(\w+):\s*'([^']+)'/g)];
+// The tickers come from the page, so there is one list to keep; USD/IDR is for News.
+const TICKERS = [...page.match(/const IDX_TICKERS = \{([^}]*)\}/)[1].matchAll(/(\w+):\s*'([^']+)'/g), ['', 'USDIDR', 'IDR%3DX']];
 async function idxPrices() {
   const symbols = {};
   await Promise.allSettled(TICKERS.map(async ([, sym, yahoo]) => {
@@ -60,7 +60,7 @@ async function idxPrices() {
 }
 
 // News entries are written straight to the database, so a new one needs no deploy.
-// Without an id: the list, plus the newest research brief in full. With an id: that entry.
+// Without an id: the list, plus the newest research brief and IHSG & MSCI entry in full. With an id: that entry.
 async function news(env, id) {
   const full = row => {
     if (!row) return null;
@@ -69,12 +69,13 @@ async function news(env, id) {
     return {...row, body};
   };
   if (id) return {entry: full(await env.DB.prepare('SELECT * FROM news WHERE id = ?').bind(id).first())};
-  const [list, brief] = await env.DB.batch([
+  const [list, brief, msci] = await env.DB.batch([
     env.DB.prepare(`SELECT id, kind, published_at, topic, title, CASE WHEN json_valid(body) THEN json_extract(body, '$.summary') END AS summary
       FROM news ORDER BY published_at DESC, id DESC LIMIT 500`),
     env.DB.prepare("SELECT * FROM news WHERE kind = 'brief' ORDER BY published_at DESC, id DESC LIMIT 1"),
+    env.DB.prepare("SELECT * FROM news WHERE kind = 'idx' ORDER BY published_at DESC, id DESC LIMIT 1"),
   ]);
-  return {items: list.results, brief: full(brief.results[0])};
+  return {items: list.results, brief: full(brief.results[0]), msci: full(msci.results[0])};
 }
 
 const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
