@@ -231,6 +231,8 @@ td:first-child{text-align:left;}
 .modal-close{background:none;border:none;color:var(--fg2);cursor:pointer;font-size:18px;
   padding:2px 7px;border-radius:4px;transition:.15s;line-height:1;}
 .modal-close:hover{color:var(--fg);background:var(--bg-hover);}
+.nw{white-space:nowrap;}
+.modal-box .modal-actions{flex-wrap:wrap;}
 .modal-type-row{flex-wrap:wrap;display:flex;gap:6px;margin-bottom:14px;}
 .type-btn{flex:1;padding:7px 10px;border-radius:7px;border:1px solid var(--border);
   background:none;color:var(--fg2);font-family:inherit;font-size:13px;font-weight:500;
@@ -975,7 +977,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v9.1</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v9.2</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1015,6 +1017,10 @@ body.detail-open .main{visibility:hidden;}
       <button class="type-btn" id="mTradeDividend" onclick="setTradeType('dividend')">Income</button>
       <button class="type-btn" id="mTradeTransfer" onclick="setTradeType('transfer')">Transfer out</button>
       <button class="type-btn" id="mTradeSplit" onclick="setTradeType('split')">Split</button>
+      <button class="type-btn" id="mTradeOpening" onclick="setTradeType('opening')">Opening</button>
+      <button class="type-btn" id="mTradeBonus" onclick="setTradeType('bonus')">Bonus</button>
+      <button class="type-btn" id="mTradeCapital" onclick="setTradeType('capital')">Capital return</button>
+      <button class="type-btn" id="mTradeCost" onclick="setTradeType('cost')">Adjust cost</button>
     </div>
     <!-- Smart asset search -->
     <div class="modal-field">
@@ -1044,13 +1050,19 @@ body.detail-open .main{visibility:hidden;}
     <div class="modal-field" id="mAmountField" hidden>
       <label class="modal-lbl">Amount Received (IDR)</label>
       <input type="number" class="modal-input" id="mAmount" placeholder="0" min="0" step="any">
-      <div class="modal-hint">After tax, as it arrived in your account.</div>
+      <div class="modal-hint" id="mNetHint">After tax, as it arrived in your account.</div>
+      <div class="modal-hint" id="mCapHint" hidden>Money the company paid back from your own capital. It lowers your cost and is not income.</div>
     </div>
     <div class="modal-field" id="mTaxField" hidden>
       <label class="modal-lbl">Tax Deducted (IDR, optional)</label>
       <input type="number" class="modal-input" id="mTax" placeholder="0" min="0" step="any">
     </div>
     <label class="gl modal-field" id="mReinvestField" hidden><input type="checkbox" id="mReinvest" onchange="setTradeType('dividend')"> Reinvested: I bought more shares with it</label>
+    <div class="modal-field" id="mCostField" hidden>
+      <label class="modal-lbl" for="mCost">Change in Total Cost (IDR)</label>
+      <input type="number" class="modal-input" id="mCost" placeholder="0" step="any">
+      <div class="modal-hint">Use a minus sign to lower it. The number of shares stays the same.</div>
+    </div>
     <div class="modal-field" id="mRatioField" hidden>
       <label class="modal-lbl">Split Ratio</label>
       <div class="price-input-row"><input type="number" class="modal-input" id="mOld" min="0" step="any" aria-label="Old shares"><span>old →</span>
@@ -1062,11 +1074,12 @@ body.detail-open .main{visibility:hidden;}
       <label class="modal-lbl">Quantity</label>
       <input type="number" class="modal-input" id="mQty" placeholder="0" min="0" step="any" oninput="updateModalTotal()">
       <div class="modal-hint" id="mQtyHint"></div>
+      <div class="modal-hint" id="mBonusHint" hidden>Free shares you received. Your total cost stays the same, so the average price goes down.</div>
       <div class="modal-hint" id="mOutHint" hidden>For assets you sent to someone or to a wallet not tracked here. They leave at average cost, without profit or loss.</div>
     </div>
     <div id="mPriceFields">
     <div class="modal-field">
-      <label class="modal-lbl">Price per Unit</label>
+      <label class="modal-lbl" id="mPriceLbl">Price per Unit</label>
       <div class="price-input-row">
         <input type="number" class="modal-input" id="mPrice" placeholder="0" min="0" step="any"
           oninput="updateModalTotal()" style="flex:1;min-width:0;">
@@ -1076,6 +1089,7 @@ body.detail-open .main{visibility:hidden;}
         </div>
       </div>
       <div class="modal-hint" id="mPriceHint"></div>
+      <div class="modal-hint" id="mOpenHint" hidden>For what you already held when you started tracking. Enter the market price on that date: your return counts from there.</div>
     </div>
     <div class="modal-field" id="mRateField" hidden>
       <label class="modal-lbl">USDT/IDR Rate on Trade Date</label>
@@ -1252,7 +1266,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v9.1
+// IQBAL CAPITAL PORTFOLIO TRACKER v9.2
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1326,6 +1340,10 @@ const IDX_TICKERS = {
 //                optional: exDate, reinvested (the shares bought with it are a buy of their own),
 //                kind: 'staking' | 'interest' for crypto. Paid in coins it also has qty, price
 //                and rate: the coins join the holding at that value, and no money moves.
+//   bonus      : {id, date, type, qty, notes}            IDX: free shares, the cost stays the same
+//   capital    : {id, date, type, amount, notes}         IDX: part of the cost paid back, in IDR
+//   adjust     : {id, date, type, qty, costUSD, costIDR, notes}   with qty 0 it only changes the cost
+//   A buy with `opening` is a holding from before the tracking began, at the market price of its date.
 //   Every trade may name its broker.
 //   adjust     : {id, date, type, qty, costUSD, costIDR, notes}
 //                signed deltas, from older versions where a position could be edited by hand
@@ -1363,6 +1381,18 @@ function computePosition(trades){
       if(!(qty > 0)) oversold = true;
       ratio = t.ratio;
       qty  *= ratio;
+    } else if(t.type === 'bonus'){ // like a split: more shares, same cost
+      if(!(qty > 0)) oversold = true;
+      else ratio = (qty + t.qty) / qty;
+      qty  += t.qty;
+    } else if(t.type === 'capital'){ // lowers the cost; only what goes beyond it is a profit
+      if(!(qty > 0)) oversold = true;
+      const cost = Math.min(t.amount, costIDR);
+      outs.push({date: t.date, cost});
+      outCost  += cost;
+      realized += t.amount - cost;
+      costIDR  -= cost;
+      costUSD   = Math.max(0, costUSD - cost); // IDX only, where both are IDR
     } else if(t.type === 'transfer'){
       if(t.qty > qty + EPS) oversold = true;
       const frac = qty > 0 ? Math.min(t.qty, qty) / qty : 0;
@@ -1467,8 +1497,15 @@ function cleanTrade(r, type){
     if(t.ratio <= 0 || t.ratio === 1) throw new Error('the split ratio must be positive and not 1');
     return t;
   }
+  if(t.type === 'capital'){
+    if(type !== 'idx') throw new Error('a return of capital is for IDX stocks');
+    t.amount = num(r.amount, 'amount');
+    if(t.amount <= 0) throw new Error('the amount must be positive');
+    return t;
+  }
   t.qty = num(r.qty, 'qty');
-  if(t.type === 'transfer'){
+  if(t.type === 'bonus' && type !== 'idx') throw new Error('bonus shares are for IDX stocks');
+  if(t.type === 'transfer' || t.type === 'bonus'){
     if(t.qty <= 0) throw new Error('qty must be positive');
     return t;
   }
@@ -1477,7 +1514,8 @@ function cleanTrade(r, type){
     t.costIDR = num(r.costIDR, 'cost adjustment');
     return t;
   }
-  if(t.type !== 'buy' && t.type !== 'sell') throw new Error('side must be buy, sell, dividend, transfer, split or adjust');
+  if(t.type === 'opening' || t.type === 'buy' && r.opening === true){ t.type = 'buy'; t.opening = true; }
+  if(t.type !== 'buy' && t.type !== 'sell') throw new Error('side must be buy, sell, dividend, transfer, split, opening, bonus, capital or adjust');
   t.price = num(r.price, 'price');
   t.rate  = type === 'crypto' ? num(r.rate, 'USDT/IDR rate') : 1;
   t.fee   = num(r.fee ?? 0, 'fee');
@@ -1527,9 +1565,9 @@ function migrateAsset(old, type){
 
 // Online the portfolio is saved in Cloudflare; a file on disk or GitHub Pages keeps it in the browser
 const CLOUD = location.protocol.startsWith('http') && !location.hostname.endsWith('.github.io');
-// Trades saved here carry a mark. A page from before v9.1, left open in another tab, saves without
+// Trades saved here carry a mark. A page from before this format, left open in another tab, saves without
 // it and drops the fields it does not know. Such a copy never replaces the online one by itself.
-const FORMAT = 1, SKF = SK + '_format';
+const FORMAT = 2, SKF = SK + '_format' + FORMAT; // raise it when trades gain fields or types
 let oldCopy = false;
 let loadFailed = false; // saved data exists but this version cannot read it
 function parseState(raw){
@@ -2508,7 +2546,8 @@ function tradeFlow(t){
   if(t.type === 'buy')      return t.qty * t.price * t.rate + t.fee;
   if(t.type === 'sell')     return -(t.qty * t.price * t.rate - t.fee);
   if(t.type === 'dividend') return t.qty ? 0 : -t.amount; // coins stay in the portfolio
-  if(t.type !== 'adjust')   return 0; // split; a transfer is set by computePosition
+  if(t.type === 'capital')  return -t.amount;
+  if(t.type !== 'adjust')   return 0; // split, bonus; a transfer is set by computePosition
   return t.costIDR; // adjustment: counted at cost, so it is not a gain by itself
 }
 
@@ -3730,15 +3769,20 @@ function exportReport(){
 
 // One trade's display strings, shared by the detail panel and the trades report
 const incomeType = (t, type) => (t.kind === 'staking' ? 'Staking' : t.kind === 'interest' ? 'Interest' : type === 'crypto' ? 'Cash' : 'Dividend') + (t.reinvested ? ', reinvested' : '');
+const costOnly = t => t.type === 'adjust' && t.qty === 0;
 function tradeCells(t, type, symbol){
   const adj = t.type === 'adjust', div = t.type === 'dividend';
+  if(t.type === 'bonus' || t.type === 'capital') return {
+    pill: `<span class="trade-pill adjust">${t.type === 'bonus' ? 'BONUS' : 'CAPITAL'}</span>`, price: '—', fee: '—',
+    qty: t.type === 'bonus' ? '+' + fQty(t.qty, symbol) : '—', value: t.type === 'bonus' ? '—' : 'Rp ' + fInt(t.amount),
+  };
   if(t.type === 'transfer' || t.type === 'split') return {
     pill: `<span class="trade-pill adjust">${t.type === 'split' ? 'SPLIT' : 'TRANSFER'}</span>`,
     qty: t.type === 'split' ? '×' + +t.ratio.toPrecision(8) : '-' + fQty(t.qty, symbol), price: '—', fee: '—', value: '—',
   };
   return {
-    pill:  `<span class="trade-pill ${t.type}">${adj ? 'ADJ' : div ? {staking:'STAKING', interest:'INTEREST'}[t.kind] || (type === 'crypto' ? 'CASH' : 'DIV') : t.type.toUpperCase()}</span>`,
-    qty:   div && !t.qty ? '—' : (adj ? (t.qty < 0 ? '-' : '+') : '') + fQty(Math.abs(t.qty), symbol),
+    pill:  `<span class="trade-pill ${t.type}">${adj ? costOnly(t) ? 'COST' : 'ADJ' : div ? {staking:'STAKING', interest:'INTEREST'}[t.kind] || (type === 'crypto' ? 'CASH' : 'DIV') : t.opening ? 'OPENING' : t.type.toUpperCase()}</span>`,
+    qty:   div && !t.qty || costOnly(t) ? '—' : (adj ? (t.qty < 0 ? '-' : '+') : '') + fQty(Math.abs(t.qty), symbol),
     price: adj || div && !t.qty ? '—' : type === 'crypto' ? fUSD(t.price) : 'IDR '+fInt(t.price),
     value: adj ? fSigned(t.costIDR) : 'Rp '+fInt(div ? t.amount : Math.abs(tradeFlow(t))),
     fee:   t.fee ? fInt(t.fee) : '—',
@@ -3887,7 +3931,7 @@ function exportCSV(){
   const text = v => /^[=+\-@\t\r']/.test(v) ? "'"+v : v;
   const rows = [CSV_COLS];
   ['crypto','idx'].forEach(type => S[type].forEach(a => sortTrades(a.trades).forEach(t => {
-    rows.push([t.id, type, a.symbol, t.date === '—' ? '' : t.date, t.type, t.qty ?? '',
+    rows.push([t.id, type, a.symbol, t.date === '—' ? '' : t.date, t.opening ? 'opening' : t.type, t.qty ?? '',
       t.price ?? '', type === 'crypto' ? 'USD' : 'IDR', type === 'crypto' ? t.rate ?? '' : '', t.fee || '',
       t.costUSD ?? '', t.costIDR ?? '', t.amount ?? '', t.tax || '', t.ratio ?? '', text(t.notes),
       text(t.broker || ''), t.exDate || '', t.kind || '', t.reinvested ? 'yes' : '']);
@@ -4080,7 +4124,7 @@ function openAddModal(type){
   document.getElementById('mQty').value = '';
   document.getElementById('mPrice').value = '';
   document.getElementById('mAmount').value = '';
-  ['mFee','mTax','mNew'].forEach(id => { document.getElementById(id).value = ''; });
+  ['mFee','mTax','mNew','mCost'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('mOld').value = 1;
   document.getElementById('mAnother').hidden = false;
   document.getElementById('mNotes').value = '';
@@ -4098,18 +4142,26 @@ function closeAddModal(){
 
 function setTradeType(t){
   modalState.tradeType = t;
-  ['buy','sell','dividend','transfer','split'].forEach(k =>
-    document.getElementById('mTrade' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === t));
+  const stock = modalState.assetType !== 'crypto';
+  if(!stock && ['bonus','capital','cost'].includes(t)) t = modalState.tradeType = 'buy'; // these exist for stocks only
+  ['buy','sell','dividend','transfer','split','opening','bonus','capital','cost'].forEach(k => {
+    const btn = document.getElementById('mTrade' + k[0].toUpperCase() + k.slice(1));
+    btn.classList.toggle('active', k === t);
+    if(['bonus','capital','cost'].includes(k)) btn.hidden = !stock;
+  });
   const show = (id, on) => { document.getElementById(id).hidden = !on; };
   const div = t === 'dividend', crypto = div && modalState.assetType === 'crypto', coins = crypto && document.getElementById('mKind').value !== 'cash';
   const canReinvest = div && modalState.assetType === 'idx' && !modalState.editTradeId, again = canReinvest && document.getElementById('mReinvest').checked;
   show('mKindField', crypto); show('mCoinHint', coins); show('mExField', div);
-  show('mAmountField', div && !coins); show('mTaxField', div);
+  show('mAmountField', div && !coins || t === 'capital'); show('mNetHint', div); show('mCapHint', t === 'capital');
+  show('mCostField', t === 'cost'); show('mBonusHint', t === 'bonus'); show('mOpenHint', t === 'opening');
+  document.getElementById('mPriceLbl').textContent = t === 'opening' ? 'Market Price on That Date' : 'Price per Unit';
+  show('mTaxField', div);
   show('mReinvestField', canReinvest);
   show('mRatioField', t === 'split');
-  show('mTradeFields', !div && t !== 'split' || coins || again);
-  show('mPriceFields', t !== 'transfer');
-  show('mFeeField', !coins);
+  show('mTradeFields', !div && !['split','capital','cost'].includes(t) || coins || again);
+  show('mPriceFields', t !== 'transfer' && t !== 'bonus');
+  show('mFeeField', !coins && t !== 'opening');
   document.getElementById('mOutHint').hidden     = t !== 'transfer';
   updateModalTotal();
 }
@@ -4249,7 +4301,7 @@ function updateModalTotal(){
     ? 'In shares: 1 lot = 100 shares' + (qty > 0 ? ` · ${(qty/100).toLocaleString('en-US')} lot` : '') : '';
 
   if(!(qty > 0 && price > 0)){ totalEl.textContent = '—'; return; }
-  const fee   = (parseFloat(document.getElementById('mFee').value) || 0) * (modalState.tradeType === 'sell' ? -1 : modalState.tradeType === 'dividend' && !isIDX ? 0 : 1);
+  const fee   = (parseFloat(document.getElementById('mFee').value) || 0) * (modalState.tradeType === 'sell' ? -1 : modalState.tradeType === 'opening' || modalState.tradeType === 'dividend' && !isIDX ? 0 : 1);
   const inUSD = !isIDX && modalState.priceCurrency === 'USDT';
   const total = qty * price + (inUSD ? (rate > 0 ? fee / rate : 0) : fee);
   if(isIDX) totalEl.textContent = `IDR ${fInt(total)}`;
@@ -4266,16 +4318,18 @@ function saveAddTrade(another){
 
   if(!type || assetIdx === null){ toast('Please select an asset first!'); return; }
   const isDiv  = tradeType === 'dividend';
-  const fee    = parseFloat(document.getElementById('mFee').value) || 0;
+  const fee    = tradeType === 'opening' ? 0 : parseFloat(document.getElementById('mFee').value) || 0;
+  const cost   = parseFloat(document.getElementById('mCost').value) || 0;
   const amount = parseFloat(document.getElementById('mAmount').value) || 0;
   const tax    = parseFloat(document.getElementById('mTax').value) || 0;
   const ratio  = parseFloat(document.getElementById('mNew').value) / parseFloat(document.getElementById('mOld').value);
   const kind = document.getElementById('mKind').value, coins = isDiv && type === 'crypto' && kind !== 'cash';
   const reinvest = isDiv && type === 'idx' && !editTradeId && document.getElementById('mReinvest').checked; // the shares bought with a dividend
-  const priced = tradeType === 'buy' || tradeType === 'sell' || coins || reinvest, moved = priced || tradeType === 'transfer';
-  if(isDiv && !coins && amount <= 0){ toast('Enter the amount received'); return; }
+  const priced = ['buy','sell','opening'].includes(tradeType) || coins || reinvest, moved = priced || tradeType === 'transfer' || tradeType === 'bonus';
+  if((isDiv && !coins || tradeType === 'capital') && amount <= 0){ toast('Enter the amount received'); return; }
   const exDate = isDiv ? document.getElementById('mEx').value : '';
   if(exDate && date !== '—' && exDate > date){ toast('The ex date cannot be after the date paid'); return; }
+  if(tradeType === 'cost' && !cost){ toast('Enter the change in cost'); return; }
   if(tradeType === 'split' && type !== 'idx'){ toast('Splits are for IDX stocks'); return; }
   if(tradeType === 'split' && !(ratio > 0 && isFinite(ratio) && ratio !== 1)){ toast('Enter a valid split ratio'); return; }
   if(priced && fee < 0){ toast('Fees cannot be negative'); return; }
@@ -4292,18 +4346,25 @@ function saveAddTrade(another){
   const asset = S[type][assetIdx];
   let trade;
   try{
-    trade = cleanTrade({id: editTradeId || newId(), date, type: tradeType, qty: isDiv && !coins ? 0 : qty, price, rate, fee,
+    trade = cleanTrade({id: editTradeId || newId(), date, type: tradeType === 'cost' ? 'adjust' : tradeType,
+      qty: isDiv && !coins || tradeType === 'cost' ? 0 : qty, costUSD: cost, costIDR: cost, price, rate, fee,
       amount: coins ? qty * price * rate : amount, tax, ratio, broker, exDate, kind: coins && kind, reinvested: reinvest || before?.reinvested,
       notes: document.getElementById('mNotes').value.trim()}, type);
   }catch(e){ toast('Check the trade: ' + e.message); return; }
   const trades = editTradeId
     ? asset.trades.map(t => t.id === editTradeId ? trade : t)
     : [...asset.trades, trade, ...(reinvest ? [cleanTrade({id: newId(), date, type: 'buy', qty, price, rate, fee, broker, notes: 'Bought with the dividend'}, type)] : [])];
+  if(tradeType === 'cost'){
+    const sorted = sortTrades(trades), at = computePosition(sorted.slice(0, sorted.findIndex(t => t.id === trade.id)));
+    if(!(at.qty > 0)){ toast(`No ${asset.symbol} held on that date`); return; }
+    if(at.costIDR + cost < 0){ toast(`The cost on that date is only IDR ${fInt(at.costIDR)}`); return; }
+  }
   if(!applyTrades(asset, type, trades)){
-    toast(`Not enough ${asset.symbol} held on that date`); return;
+    toast(tradeType === 'bonus' || tradeType === 'capital' ? `No ${asset.symbol} held on that date` : `Not enough ${asset.symbol} held on that date`); return;
   }
   closeAddModal();
-  commit({buy:'Trade Buy', sell:'Trade Sell', dividend:'Income', transfer:'Transfer', split:'Split'}[tradeType] + ' saved ✓');
+  commit({buy:'Trade Buy', sell:'Trade Sell', dividend:'Income', transfer:'Transfer', split:'Split',
+    opening:'Opening balance', bonus:'Bonus shares', capital:'Capital return', cost:'Cost change'}[tradeType] + ' saved ✓');
   if(another === true){ // same asset, type and date, ready for the next one
     openAddModal();
     selectAsset(type, assetIdx);
@@ -4432,7 +4493,7 @@ function renderDetailTrades(){
 
   const note = tr => [tr.broker, tr.notes].filter(Boolean).map(x => `<div class="trade-note">${esc(x)}</div>`).join('');
   const actions = tr => `<td style="white-space:nowrap;padding:6px 8px;">
-    ${tr.type === 'adjust' && !canBeBuy(tr, type) ? '' : `<button class="trade-action-btn" title="Edit"
+    ${tr.type === 'adjust' && !canBeBuy(tr, type) && !(costOnly(tr) && type === 'idx') ? '' : `<button class="trade-action-btn" title="Edit"
       onclick="editTrade('${type}',${idx},'${tr.id}')">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -4457,7 +4518,7 @@ function renderDetailTrades(){
   document.getElementById('dTradesBody').innerHTML = shown.map(tr => {
     const c = tradeCells(tr, type, asset.symbol);
     return `<tr>
-      <td>${tr.date}${note(tr)}</td>
+      <td><span class="nw">${tr.date}</span>${note(tr)}</td>
       <td>${c.pill}</td>
       <td class="mono${tr.type === 'sell' ? ' neg' : ''}">${tr.type === 'sell' ? '-' : ''}${c.qty}</td>
       <td class="mono">${c.price}</td>
@@ -4471,7 +4532,7 @@ function renderDetailTrades(){
     || '<tr><td colspan="8" class="trade-empty">No trades yet</td></tr>';
 
   document.getElementById('dDivBody').innerHTML = divs.map(tr =>
-    `<tr><td>${tr.date}${tr.exDate ? `<div class="trade-note">Ex ${tr.exDate}</div>` : ''}</td><td>${incomeType(tr, type)}${tr.qty ? `<div class="trade-note">${fQty(tr.qty, asset.symbol)} ${asset.symbol}</div>` : ''}</td><td>${[tr.broker, tr.notes].filter(Boolean).map(esc).join('<br>') || '—'}</td><td class="mono">${fInt(tr.amount + (tr.tax || 0))}</td><td class="mono">${tr.tax ? fInt(tr.tax) : '—'}</td><td class="mono">${fInt(tr.amount)}</td>${actions(tr)}</tr>`).join('')
+    `<tr><td><span class="nw">${tr.date}</span>${tr.exDate ? `<div class="trade-note">Ex ${tr.exDate}</div>` : ''}</td><td>${incomeType(tr, type)}${tr.qty ? `<div class="trade-note">${fQty(tr.qty, asset.symbol)} ${asset.symbol}</div>` : ''}</td><td>${[tr.broker, tr.notes].filter(Boolean).map(esc).join('<br>') || '—'}</td><td class="mono">${fInt(tr.amount + (tr.tax || 0))}</td><td class="mono">${tr.tax ? fInt(tr.tax) : '—'}</td><td class="mono">${fInt(tr.amount)}</td>${actions(tr)}</tr>`).join('')
     || '<tr><td colspan="7" class="trade-empty">No income yet</td></tr>';
 }
 
@@ -4487,7 +4548,9 @@ function editTrade(type, assetIdx, tradeId){
   let trade = S[type][assetIdx].trades.find(tr => tr.id === tradeId);
   if(!trade) return;
   // An added position (e.g. an opening balance) becomes a buy with the same cost
-  if(trade.type === 'adjust') trade = adjustAsBuy(trade, type);
+  if(costOnly(trade)) trade = {...trade, type: 'cost'};
+  else if(trade.type === 'adjust') trade = adjustAsBuy(trade, type);
+  if(trade.opening) trade = {...trade, type: 'opening'};
 
   // Open modal, pre-select asset, then fill trade fields
   openAddModal();
@@ -4508,7 +4571,9 @@ function editTrade(type, assetIdx, tradeId){
     document.getElementById('mAmount').value = trade.amount;
     document.getElementById('mTax').value    = trade.tax || '';
   } else if(trade.type === 'split') document.getElementById('mNew').value = trade.ratio;
-  else if(trade.type === 'transfer') document.getElementById('mQty').value = trade.qty;
+  else if(trade.type === 'transfer' || trade.type === 'bonus') document.getElementById('mQty').value = trade.qty;
+  else if(trade.type === 'capital') document.getElementById('mAmount').value = trade.amount;
+  else if(trade.type === 'cost') document.getElementById('mCost').value = trade.costIDR;
   else {
     document.getElementById('mQty').value   = trade.qty;
     document.getElementById('mPrice').value = trade.price;
@@ -4534,7 +4599,7 @@ function deleteTrade(type, assetIdx, tradeId){
   if(!confirm('Delete this trade?')) return;
   const asset = S[type][assetIdx];
   if(!applyTrades(asset, type, asset.trades.filter(tr => tr.id !== tradeId))){
-    toast('Cannot delete: a later sell depends on this trade'); return;
+    toast('Cannot delete: a later trade depends on this one'); return;
   }
   commit('Trade deleted');
 }

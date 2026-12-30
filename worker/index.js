@@ -87,9 +87,9 @@ async function news(env, id) {
 const latest = env => env.DB.prepare('SELECT version, state FROM saves ORDER BY version DESC LIMIT 1').first();
 
 async function portfolio(request, env, url) {
-  // A page from before v9.1 left open would drop the newer trade fields when it saves.
+  // A page from before v9.2 left open would drop the newer trade fields and types when it saves.
   // It shows "Sign in again" on a 401, and its button loads the current page.
-  if (request.headers.get('X-App-Format') !== '1') return json({error: 'Reload the page'}, 401);
+  if (request.headers.get('X-App-Format') !== '2') return json({error: 'Reload the page'}, 401);
   if (request.method === 'GET') {
     const row = await latest(env);
     return json({version: row?.version ?? 0, state: row ? JSON.parse(row.state) : null});
