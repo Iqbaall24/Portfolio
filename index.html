@@ -511,7 +511,7 @@ body.locked .lock{display:flex;} body.locked :is(.main, .nav){display:none;}
 .sync-chip{background:none;border:0;font:inherit;font-size:12px;color:var(--fg2);cursor:pointer;padding:6px 4px;} .sync-chip.warn{color:#e08a00;font-weight:600;}
 
 /* ── VIEW OPTIONS ── */
-.rep-export{float:right;}
+.rep-export{float:right;margin-bottom:12px;} .flink.rep-back:has(+ .rep-export){margin-bottom:26px;} .rpill + .trade-note{margin-left:auto;}
 .custom-range{display:inline-flex;align-items:center;gap:6px;color:var(--fg2);} .custom-range .e-sm{width:auto;}
 .opt-bar{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:18px;padding:10px 14px;font-size:12px;
   color:var(--fg2);background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r);}
@@ -977,7 +977,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v9.2</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v9.3</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1266,7 +1266,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v9.2
+// IQBAL CAPITAL PORTFOLIO TRACKER v9.3
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -1711,6 +1711,40 @@ function tableReturn(a, type){
 // Everything ever bought: still held, sold, or transferred out
 // Coins received as income were never paid for, so their value is left out
 function invested(x){ return (x.cost ?? x.costBase) + x.soldCost + x.outCost - x.earned; }
+// Second return: the same gain ÷ the new money put in, a variation of the Modified Dietz method.
+// Money from a sale or dividend that is invested again does not count as new. Each rupiah is
+// weighed by how long it was invested; from one year on average the result is per year.
+const YEAR_MS = 365.25 * 86400000;
+function moneyReturn(rows, now = Date.now()){
+  if(rows.some(r => r.a.qty > 0 && !r.v.priced)) return null;
+  const days = new Map();
+  for(const r of rows){
+    const sorted = sortTrades(r.a.trades);
+    let cost = 0;
+    for(const [i, s] of computePosition(r.a.trades).steps.entries()){
+      if(s.date === '—') return null; // the time it was invested is unknown
+      const d = days.get(s.date) || days.set(s.date, {put: 0, freed: 0, fix: 0, cost: 0}).get(s.date), kind = sorted[i].type;
+      if(kind === 'adjust') d.fix += s.flow;
+      else if(s.flow > 0) d.put += s.flow;
+      else if(kind !== 'transfer') d.freed -= s.flow; // coins sent away bring in no money
+      d.cost += s.cost - cost; cost = s.cost;
+    }
+  }
+  let fresh = 0, cash = 0, held = 0, last = 0, worked = 0; // worked: rupiah × time
+  [...days].sort((x, y) => x[0].localeCompare(y[0])).forEach(([date, d]) => {
+    const t = dayMs(date);
+    worked += held * (t - last); last = t;
+    if(held > 0.5){ cash += d.freed; d.freed = 0; } // something was held, so a sale can pay for a buy that day
+    const used = Math.min(cash, d.put);
+    fresh += d.put - used + d.fix;
+    cash  += d.freed - used;
+    held  += d.cost;
+  });
+  worked += held * Math.max(0, now - last);
+  const pct = sum(rows, r => r.total) / fresh, years = worked / fresh / YEAR_MS;
+  if(!(fresh > 0) || years >= 1 && pct <= -1) return null;
+  return {pct: (years >= 1 ? (1 + pct) ** (1 / years) - 1 : pct) * 100, years, fresh};
+}
 function totalReturn(t){
   const total = t.gain + t.realized + t.income, base = invested(t);
   return {total, pct: base > 0 ? total / base * 100 : null};
@@ -3587,17 +3621,20 @@ const REPORT_BODY = {
     const rows = tradedAssets().sort((x, y) => y.v.valIDR - x.v.valIDR);
     if(!rows.length) return emptyHTML('No trades yet.');
     const t = portfolioTotals();
-    const total = (label, t) => { const b = invested(t), tot = t.gain + t.realized + t.income;
+    const second = list => { const d = moneyReturn(list);
+      return d ? pctCell(d.pct) + `<div class="trade-note">${d.years >= 1 ? 'per year' : 'in total'}</div>` : DASH; };
+    const total = (label, t, list) => { const b = invested(t), tot = t.gain + t.realized + t.income;
       return cells(label, `<span class="mono">${fInt(t.val)}</span>`, gainCell(t.capital), gainCell(t.fx), gainCell(t.income),
-        gainCell(t.realized), gainCell(tot), pctCell(b > 0 ? tot / b * 100 : null)); };
+        gainCell(t.realized), gainCell(tot), pctCell(b > 0 ? tot / b * 100 : null), second(list)); };
     const body = [['crypto','Total Crypto'],['idx','Total IDX']].flatMap(([type, label]) => {
       const own = rows.filter(r => r.type === type);
       return !own.length ? [] : [...own.map(r => `<tr>${cells(assetCell(r.a, r.type), r.v.valIDR > 0 ? `<span class="mono">${fInt(r.v.valIDR)}</span>` : '<span class="closed">CLOSED</span>',
-        gainCell(r.v.capital), gainCell(r.v.fx), gainCell(r.a.income), gainCell(r.a.realized), gainCell(r.total), pctCell(r.pct))}</tr>`),
-        `<tr class="tot-row">${total(label, t[type])}</tr>`];
+        gainCell(r.v.capital), gainCell(r.v.fx), gainCell(r.a.income), gainCell(r.a.realized), gainCell(r.total), pctCell(r.pct), second([r]))}</tr>`),
+        `<tr class="tot-row">${total(label, t[type], own)}</tr>`];
     });
     return treemapHTML(rows) + `<div class="rep-note">Since your first trade, in IDR. Return is on the cost of everything you bought.</div>` + tableHTML(
-      ['Asset','Value','Capital','Currency','Income','Realized','Total','Return'], body, total('Grand Total', t));
+      ['Asset','Value','Capital','Currency','Income','Realized','Total','Return','Money-weighted'], body, total('Grand Total', t, rows))
+      + '<div class="rep-note">Money-weighted is a second view of the same gain, a variation of the Modified Dietz method: gain ÷ new money put in. Money you made from a sale and invested again is not counted twice. "Per year" appears when your money was invested for a year or longer on average.</div>';
   },
   allocation(){
     const {t, assets} = allocationParts();
