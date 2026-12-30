@@ -959,7 +959,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.7</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.8</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1217,7 +1217,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v8.7
+// IQBAL CAPITAL PORTFOLIO TRACKER v8.8
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -2839,8 +2839,9 @@ function tradedAssets(){ return byType((a, type) => a.trades.length ? assetRetur
 //   {symbol, close, change, ma9, ma21, rsi, ath, low, probs: {bull, range, bear},
 //    levels: [[name, price], ...], curve: [[price, score -1..1], ...],
 //    bullTrigger, bearTrigger, rangeLow, bearInvalid}
-// live, in an IHSG & MSCI entry: {foreign_week_idr: net foreign flow of the last 5 trading
-//    days in rupiah, minus when selling, foreign_week_to: 'YYYY-MM-DD' the last of those days}
+// live, in an IHSG & MSCI entry: {foreign_week_regular_idr: net foreign flow of the last
+//    5 trading days in rupiah, regular market only, minus when selling,
+//    foreign_week_to: 'YYYY-MM-DD' the last of those days}
 const NEWS_KINDS = {brief: 'Research brief', btc: 'BTC daily', idx: 'IHSG & MSCI', weekly: 'BTC weekly', alert: 'Breaking', research: 'Research'};
 // Early research briefs were stored as research, without live data. They are listed with the
 // briefs; the live monitor only ever uses an entry stored as a brief.
@@ -3011,19 +3012,20 @@ function msciScenario(){
   // Rules look at a close, so until 16:15 WIB today's price does not count yet
   const c = idxChanges.IHSG, wib = new Date(Date.now() + 7*3600000), open = c?.day === jakartaDay() && wib.getUTCHours()*60 + wib.getUTCMinutes() < 975;
   const ihsg = idxPrices.IHSG > 0 && c ? idxPrices.IHSG - (open ? c.amt : 0) : null;
-  const live = e.body.live, week = Number.isFinite(live?.foreign_week_idr) ? live.foreign_week_idr : null;
+  // Foreign flow counts the regular market only: negotiated deals are block trades, not demand on the exchange
+  const live = e.body.live, week = Number.isFinite(live?.foreign_week_regular_idr) ? live.foreign_week_regular_idr : null;
   const flow = week === null ? null : `Net ${week < 0 ? 'sell' : 'buy'} Rp${(Math.abs(week)/1e12).toFixed(2)} T`;
   const rules = [
     ['USD/IDR above 19,000', 'bear', usdIDR ? fInt(usdIDR) : null, usdIDR > 19000],
     ['IHSG close below 5,000', 'bear', ihsg && fInt(ihsg), ihsg && ihsg < 5000],
     ['IHSG close above 5,400', 'bull', ihsg && fInt(ihsg), ihsg && ihsg > 5400],
-    ['Foreign net sell over Rp1 T in a week', 'bear', flow, week < -1e12],
-    ['Foreign net buy over Rp1 T in a week', 'bull', flow, week > 1e12]];
+    ['Foreign net sell over Rp1 T in a week, regular market', 'bear', flow, week < -1e12],
+    ['Foreign net buy over Rp1 T in a week, regular market', 'bull', flow, week > 1e12]];
   const pr = {...was};
   rules.forEach(r => { if(r[3]){ const n = Math.min(5, pr.range); pr[r[1]] += n; pr.range -= n; } });
   return {pr, html: `<div class="n-card"><div class="n-head"><strong>What moves it</strong></div>${rules.map(([l, to, v, on]) =>
       `<div class="n-row"><span>${l}: ${to} +5</span><span><p>${v ?? 'No figure yet'} <b class="${on ? (to === 'bull' ? 'pos' : 'neg') : 'n-note'}">${on ? 'On' : 'Off'}</b></p></span></div>`).join('')}</div>
-    <p class="n-foot">Starts from the newest IHSG &amp; MSCI entry (${newsDay(e.published_at)}). Points come out of the base case. USD/IDR and IHSG: Yahoo, delayed ~10 min. Foreign flow: from that entry. Statements by MSCI are weighed in the written analysis.</p>`};
+    <p class="n-foot">Starts from the newest IHSG &amp; MSCI entry (${newsDay(e.published_at)}). Points come out of the base case. USD/IDR and IHSG: Yahoo, delayed ~10 min. Foreign flow: regular market only, from that entry. Statements by MSCI are weighed in the written analysis.</p>`};
 }
 // An open entry: live prices of what it is about, and its bull/range/bear moved to now.
 // Changed in place, so a selection or an opened section stays as it is.
