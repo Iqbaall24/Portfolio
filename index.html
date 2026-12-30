@@ -2842,6 +2842,9 @@ function tradedAssets(){ return byType((a, type) => a.trades.length ? assetRetur
 // live, in an IHSG & MSCI entry: {foreign_week_idr: net foreign flow of the last 5 trading
 //    days in rupiah, minus when selling, foreign_week_to: 'YYYY-MM-DD' the last of those days}
 const NEWS_KINDS = {brief: 'Research brief', btc: 'BTC daily', idx: 'IHSG & MSCI', weekly: 'BTC weekly', alert: 'Breaking', research: 'Research'};
+// Early research briefs were stored as research, without live data. They are listed with the
+// briefs; the live monitor only ever uses an entry stored as a brief.
+const kindOf = e => e.kind === 'research' && /-brief$/.test(e.id) ? 'brief' : e.kind;
 let newsId = '', newsKind = '', newsHome = null, newsEntry = null, newsAt = {}, newsError = '', newsSeq = 0;
 async function loadNews(force){
   const id = newsId;
@@ -2902,7 +2905,7 @@ function newsBlock(b){
 }
 const newsDay = t => new Date(t).toLocaleString('en-GB', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
 const newsTime = (t, sec) => new Date(t).toLocaleTimeString('en-GB', {timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', ...(sec && {second: '2-digit'})}) + ' WIB';
-const newsMeta = e => esc(`${NEWS_KINDS[e.kind] || e.topic} · ${newsDay(e.published_at)}, ${newsTime(e.published_at)}`);
+const newsMeta = e => esc(`${NEWS_KINDS[kindOf(e)] || e.topic} · ${newsDay(e.published_at)}, ${newsTime(e.published_at)}`);
 const newsRow = e => `<a class="n-item" href="#news/${esc(encodeURIComponent(e.id))}"><span class="n-note">${newsMeta(e)}</span>
   <strong>${esc(e.title)}</strong>${e.summary ? `<span class="n-sum">${inlineText(e.summary)}</span>` : ''}</a>`;
 function newsHTML(){
@@ -2919,9 +2922,9 @@ function newsHTML(){
   if(!newsHome) return emptyHTML(newsError || 'Loading news…');
   const items = arr(newsHome.items);
   if(!items.length) return note + emptyHTML('No news yet. Entries appear here once the first one is written.');
-  const kinds = Object.keys(NEWS_KINDS).filter(k => items.some(i => i.kind === k));
+  const kinds = Object.keys(NEWS_KINDS).filter(k => items.some(i => kindOf(i) === k));
   const kind  = kinds.includes(newsKind) ? newsKind : '', b = kind ? null : newsHome.brief;
-  const list  = items.filter(i => kind ? i.kind === kind : i.id !== b?.id);
+  const list  = items.filter(i => kind ? kindOf(i) === kind : i.id !== b?.id);
   const chip  = (k, l) => `<button class="dchip${kind === k ? ' active' : ''}" aria-pressed="${kind === k}" onclick="newsKind='${k}';renderNews()">${esc(l)}</button>`;
   return `${note}<div id="newsLive"></div>
     ${kinds.length > 1 ? `<div class="n-chips">${chip('', 'All')}${kinds.map(k => chip(k, NEWS_KINDS[k])).join('')}</div>` : ''}
