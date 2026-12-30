@@ -959,7 +959,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.6</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.7</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1217,7 +1217,7 @@ body.detail-open .main{visibility:hidden;}
 
 <script>
 // ═══════════════════════════════════════════════════════
-// IQBAL CAPITAL PORTFOLIO TRACKER v8.6
+// IQBAL CAPITAL PORTFOLIO TRACKER v8.7
 // Multi-asset · Binance Live + IDX Yahoo Finance
 // ═══════════════════════════════════════════════════════
 
@@ -3034,7 +3034,9 @@ function renderEntryLive(e){
   setHTML('newsNow', coins.length || stocks.length ? `${coins.length ? liveStatus() : ''}<div class="metrics quad n-live">${
     coins.map(x => liveStat(x + ' now', fUSD(livePrices[x]), chg(livePriceChanges[x]) + 'today, since 07:00 WIB')).join('')}${
     stocks.map(x => liveStat(x + ' now', fInt(idxPrices[x]), chg(idxChanges[x]?.pct) + (isIDXMarketOpen() ? 'today, delayed ~10 min' : 'last trading day'))).join('')}</div>` : '');
-  const msci = words.includes('MSCI') ? msciScenario() : null;
+  // Only the newest IHSG & MSCI entry moves; an older one keeps the figures it was published with
+  const newest = newsHome?.msci, old = words.includes('MSCI') && !!newest && newest.id !== e.id;
+  const msci = words.includes('MSCI') && !old ? msciScenario() : null;
   const follows = !!symbol && words.includes(symbol), pr = msci?.pr || (follows ? liveScenario()?.pr : null);
   document.querySelectorAll('#view-news .n-sec, #view-news .n-fold').forEach(sec => {
     const marks = [...sec.querySelectorAll('[data-case]')].filter(x => x.dataset.case);
@@ -3048,7 +3050,7 @@ function renderEntryLive(e){
     });
     let p = sec.querySelector('.n-moves');
     if(!p){ p = document.createElement('div'); p.className = 'n-moves'; sec.append(p); }
-    const html = msci ? msci.html : `<p class="n-foot">${pr ? `Live: moves with the ${esc(symbol)} price, using the model of the newest brief (${newsDay(newsHome.brief.published_at)}). The written analysis stays as published.`
+    const html = msci ? msci.html : old ? `<p class="n-foot">Published figures from ${newsDay(e.published_at)}. The live scenario is in the <a href="#news/${encodeURIComponent(newest.id)}">newest IHSG &amp; MSCI entry</a>.</p>` : `<p class="n-foot">${pr ? `Live: moves with the ${esc(symbol)} price, using the model of the newest brief (${newsDay(newsHome.brief.published_at)}). The written analysis stays as published.`
       : follows ? 'Published figures. Live ones appear once prices load.' : 'Fixed figures from the analysis. They depend on events or a valuation, not on a live price.'}</p>`;
     if(p.dataset.html !== html){ p.dataset.html = html; p.innerHTML = html; }
   });
