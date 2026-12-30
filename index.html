@@ -536,7 +536,11 @@ body:not([data-view="investments"]) #addInvBtn{ display:none; }
 .bar-lbl{font-weight:600;}
 .bars.wide .bar-row{grid-template-columns:minmax(76px,150px) minmax(0,1fr) 104px;} .bars.wide .bar-lbl{overflow-wrap:anywhere;line-height:1.25;}
 .rep-tools{clear:both;padding-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:12px;color:var(--fg2);}
-.rep-tools label > span{min-width:34px;} .chips-lbl{font-size:12px;color:var(--fg2);margin-right:4px;} #repBody td{white-space:nowrap;} #repBody tfoot td:first-child,#repBody .gl-sum td:first-child{white-space:normal;}
+.rep-tools label > span{min-width:34px;} .mp small{display:block;margin-top:3px;font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums;}
+.dd-plot{display:flex;gap:10px;height:180px;} .dd-plot svg{flex:1;min-width:0;height:100%;border-top:1px solid var(--border2);overflow:visible;}
+.dd-y{display:flex;flex-direction:column;justify-content:space-between;text-align:right;} .dd-y,.dd-x{font-size:11px;color:var(--fg2);font-variant-numeric:tabular-nums;}
+.dd-x{display:flex;justify-content:space-between;margin:8px 0 0 48px;} .dd-y{width:38px;}
+.chips-lbl{font-size:12px;color:var(--fg2);margin-right:4px;} #repBody td{white-space:nowrap;} #repBody tfoot td:first-child,#repBody .gl-sum td:first-child{white-space:normal;}
 .rep-tools label{display:flex;align-items:center;gap:8px;} .rep-tools .e-sm{width:auto;min-width:0;}
 @media(max-width:480px){.bars.wide .bar-row{grid-template-columns:96px minmax(0,1fr) 88px;gap:8px;} .bars.wide .bar-lbl{font-size:12px;} #repBody{clear:both;padding-top:6px;} .rep-tools label{flex:1 1 100%;} .rep-tools .e-sm{flex:1;}}
 .bar-track{position:relative;height:12px;}
@@ -971,7 +975,7 @@ body.detail-open .main{visibility:hidden;}
 
   <!-- FOOTER -->
   <div class="footer">
-    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v8.9</div>
+    <div class="foot-l">© 2026 Iqbal Capital · Personal Portfolio Tracker · v9.0</div>
     <div class="foot-r">
       <a class="flink" href="https://github.com/iqbaall24/Portfolio" target="_blank" rel="noopener">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
@@ -1557,18 +1561,20 @@ let chartData = {};        // period -> {labels, values, range, sub, closed}
 
 // Display options, remembered per browser
 const SKU = 'iqbal_pf_ui';
-const ui = {closed: true, graph: true, gains: false, graphType: 'total', unit: 'pct', group: 'market', cols: ['avg','price','day','cap','qty','val','ret'], sort: {crypto: null, idx: null, all: null}};
+function saveUI(){ try{ localStorage.setItem(SKU, JSON.stringify({closed: ui.closed, graph: ui.graph, gains: ui.gains, graphType: ui.graphType, unit: ui.unit, group: ui.group, periods: ui.periods, cols: ui.cols})); }catch(e){} }
+const ui = {closed: true, graph: true, gains: false, graphType: 'total', unit: 'pct', group: 'market', periods: ['7d','1m','ytd','12m','all'], cols: ['avg','price','day','cap','qty','val','ret'], sort: {crypto: null, idx: null, all: null}};
 try{
   const u = JSON.parse(localStorage.getItem(SKU)) || {};
   ['closed','graph','gains'].forEach(k => { if(typeof u[k] === 'boolean') ui[k] = u[k]; });
   if(u.unit === 'idr') ui.unit = 'idr';
   if(Object.hasOwn(GROUPS, u.group)) ui.group = u.group;
+  if(Array.isArray(u.periods)) ui.periods = u.periods.filter(k => typeof k === 'string').slice(0, 5);
   if(['total','market','stack','growth'].includes(u.graphType)) ui.graphType = u.graphType;
   else if(u.split) ui.graphType = 'market';
   if(Array.isArray(u.cols)) ui.cols = u.cols.filter(k => typeof k === 'string');
 }catch(e){}
 function applyUI(){
-  try{ localStorage.setItem(SKU, JSON.stringify({closed: ui.closed, graph: ui.graph, gains: ui.gains, graphType: ui.graphType, unit: ui.unit, group: ui.group, cols: ui.cols})); }catch(e){}
+  saveUI();
   document.querySelectorAll('[data-ui]').forEach(c => { c.checked = ui[c.dataset.ui]; });
   document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === ui.unit));
   document.getElementById('graphType').value = ui.graphType;
@@ -2808,6 +2814,8 @@ const REPORTS = {
   allocation:  {title:'Allocation',      desc:'How much of the portfolio sits in each asset and each market.'},
   contribution: {title:'Contribution',   desc:'How many points of the total return came from each asset, market, type or sector.'},
   diversity:   {title:'Diversity',       desc:'How the portfolio was spread over sectors, types or markets on any date.', group:'sector'},
+  periods:     {title:'Multi-Period',    desc:'The return of every asset over up to five periods, side by side.'},
+  drawdown:    {title:'Drawdown',        desc:'The deepest fall from a peak, and how much return you got for it.'},
   sold:        {title:'Sold Securities', desc:'Profit or loss on every sell, based on average cost at the time.'},
   dividends:   {title:'Dividends',       desc:'Income received, per payment and per year.'},
   trades:      {title:'All Trades',      desc:'Every buy, sell, dividend and adjustment in one list.'},
@@ -3214,7 +3222,7 @@ function analyticsHTML(){
 
 // ─── REPORTS ───
 const REPORT_GROUPS = [
-  ['Performance', ['performance','contribution','sold']],
+  ['Performance', ['performance','contribution','periods','drawdown','sold']],
   ['Asset allocation', ['allocation','diversity']],
   ['Income and records', ['dividends','trades','cost']],
 ];
@@ -3223,6 +3231,8 @@ const REPORT_ART = {
   performance: [[8,8,96,54,.55],[108,8,64,30,.3],[108,42,38,20,.45],[150,42,22,20,.2]],
   contribution: [[90,8,74,10,.55],[90,24,46,10,.4],[90,40,20,10,.3],[58,56,32,8,.18],[89,4,2,62,.6]],
   diversity:   [[8,8,70,54,.55],[82,8,46,54,.38],[132,8,24,54,.26],[160,8,12,54,.16]],
+  periods:     [[8,30,18,32,.3],[30,18,18,44,.5],[60,38,18,24,.3],[82,24,18,38,.5],[112,22,18,40,.3],[134,8,18,54,.55]],
+  drawdown:    [[8,8,164,3,.6],[8,11,22,10,.2],[30,11,22,26,.3],[52,11,30,51,.45],[82,11,30,34,.35],[112,11,28,18,.25],[140,11,32,7,.18]],
   sold:        [[8,8,164,10,.5],[8,24,164,10,.18],[8,38,164,10,.18],[8,52,96,10,.5]],
   allocation:  [[8,8,150,12,.55],[8,28,94,12,.4],[8,48,48,12,.28]],
   dividends:   [[14,40,20,22,.3],[46,30,20,32,.4],[78,34,20,28,.3],[110,16,20,46,.55],[142,24,20,38,.4]],
@@ -3311,7 +3321,7 @@ let divDate = '';   // '' = now, at live prices
 const divDays = {}; // date -> {key, rows, flat, failed}
 const cryptoCloses = {}; // SYM|date -> close in USD
 async function loadDiversity(date, key){
-  const day = divDays[date] = {key};
+  const day = divDays[date] = {key, rate: usdtIDR, rows: divDays[date]?.key === key ? divDays[date].rows : undefined};
   try{
     const traded = byType((a, type) => ({a, type})).filter(x => x.a.trades.length);
     const h = await loadHistory(traded), from = dayMs(date), end = Math.min(from + 86400000 - 1, Date.now());
@@ -3344,6 +3354,135 @@ function retryDiversity(){ delete divDays[divDate]; renderView(); }
 
 const newestFirst = (x, y) => (y.date === '—' ? '' : y.date).localeCompare(x.date === '—' ? '' : x.date);
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+
+// ─── DAILY VALUES (Drawdown, Multi-Period) ───
+// Every asset's value and money moved at each daily close since the first trade.
+const rateMoved = rate => Math.abs(usdtIDR / rate - 1) > 0.001;
+let daily = null; // {key, days, rows: [{a, type, vals, flows}], flat, failed}
+const DAY_MS = 86400000, utcDay = t => Math.floor(t / DAY_MS) * DAY_MS;
+function dailyValues(){
+  const key = utcDay(Date.now()) + JSON.stringify([tradesOnly(S.crypto), tradesOnly(S.idx)]);
+  if(daily?.key !== key){ daily = {key}; loadDaily(daily); }
+  // Old values were scaled to the USDT/IDR rate of that moment; load again once it has moved
+  else if(daily.rows && !daily.renewing && rateMoved(daily.rate)){
+    const old = daily, next = {key};
+    old.renewing = true;
+    loadDaily(next).then(() => { if(daily === old && next.rows){ daily = next; renderView(); } else old.renewing = false; });
+  }
+  return daily;
+}
+function retryDaily(){ daily = null; renderView(); }
+async function loadDaily(out){
+  out.rate = usdtIDR;
+  try{
+    const traded = byType((a, type) => ({a, type})).filter(x => x.a.trades.length);
+    const h = await loadHistory(traded), today = utcDay(Date.now());
+    const dated = traded.flatMap(x => x.a.trades).map(t => t.date), known = dated.filter(d => d !== '—').sort();
+    const first = known.length === dated.length ? dayMs(known[0]) : Math.min(today - 3*365*DAY_MS, known.length ? dayMs(known[0]) : today);
+    const days = []; // the day before the first trade is the zero point
+    for(let t = first - DAY_MS; t <= today; t += DAY_MS) days.push(t);
+    const now = Date.now(), ends = days.map(t => Math.min(t + DAY_MS - 1, now));
+    const rows = await Promise.all(h.holdings.map(async (x, n) => {
+      let priceAt;
+      if(x.type === 'idx') priceAt = t => h.stockAt(x, t);
+      else if(x.sym === 'USDT') priceAt = h.rateAt;
+      else {
+        const bars = [];
+        for(let from = days[0]; from <= today;){ // Binance gives at most 1000 days at a time
+          const part = await binKlines(x.sym + 'USDT', '1d', 1000, from);
+          if(!part.length) break;
+          part.forEach(k => bars.push([k[0], +k[4]]));
+          from = part[part.length-1][0] + DAY_MS;
+        }
+        if(!bars.length) throw new Error('no prices for ' + x.sym);
+        priceAt = t => (stepAt(bars, t) ?? bars[0][1]) * h.rateAt(t);
+      }
+      // cost: as in every return on the page. market: a transfer or adjustment at that
+      // day's price, so moving coins out never looks like a fall.
+      const sorted = sortTrades(traded[n].a.trades), flows = [];
+      x.flows.forEach(([t, cost], i) => {
+        if(!t || !sorted[i]) return;
+        const moved = x.steps[i][1] - (x.steps[i-1]?.[1] || 0);
+        const market = sorted[i].type === 'transfer' || sorted[i].type === 'adjust' ? moved * priceAt(Math.min(t + DAY_MS - 1, now)) : cost;
+        flows.push([t, cost, market]);
+      });
+      return {...traded[n], flows, vals: ends.map(t => { const q = stepAt(x.steps, t); return q ? q * priceAt(t) : 0; })};
+    }));
+    Object.assign(out, {days, rows, flat: h.flatIDX});
+  }catch(e){ out.failed = true; }
+  if(out === daily && view === 'reports' && (report === 'drawdown' || report === 'periods')) renderView();
+}
+// Day numbers of a period: `a` is the close it starts from, `b` its last day
+function periodDays(id){
+  const {days} = daily, last = days.length - 1, now = Date.now(), y = new Date(now).getUTCFullYear();
+  const at = t => Math.max(0, Math.min(last, Math.round((utcDay(t) - days[0]) / DAY_MS)));
+  const back = n => { const d = new Date(now); d.setUTCMonth(d.getUTCMonth() - n); return +d; };
+  if(id === 'custom') return {a: reportRange.from ? Math.max(0, at(dayMs(reportRange.from)) - 1) : 0, b: reportRange.to ? at(dayMs(reportRange.to)) : last,
+    none: reportRange.to && dayMs(reportRange.to) < days[0]};
+  if(/^\d{4}$/.test(id)) return {a: Math.max(0, at(Date.UTC(+id, 0, 1)) - 1), b: at(Date.UTC(+id, 11, 31))};
+  const from = {'7d': now - 7*DAY_MS, '1m': back(1), '3m': back(3), '6m': back(6), ytd: Date.UTC(y, 0, 1), '12m': now - 365*DAY_MS}[id];
+  return {a: from ? Math.max(0, at(from) - 1) : 0, b: last};
+}
+const valueAt = (r, i) => i === daily.days.length - 1 ? valuePosition(r.a, r.type).valIDR : r.vals[i]; // today is live
+// The same sum as the graph: gain ÷ (value at the start + money added since)
+function periodStats(rows, {a, b, none}){
+  let start = 0, end = 0, added = 0, net = 0;
+  if(!none) rows.forEach(r => {
+    start += valueAt(r, a); end += valueAt(r, b);
+    r.flows.forEach(([t, f]) => { if(t > daily.days[a] && t <= daily.days[b]){ net += f; added += Math.max(0, f); } });
+  });
+  const gain = end - start - net, base = start + added;
+  return {gain, base, pct: base > 0 ? gain / base * 100 : null};
+}
+// Chained daily returns, so money put in or taken out is not a rise or a fall
+function drawdownOf(rows, {a, b, none}){
+  const curve = [];
+  let index = 1, peak = 1, peakDay = a, worst = {depth: 0};
+  if(none) return {curve, ...worst};
+  const net = new Map(), put = new Map();
+  rows.forEach(r => r.flows.forEach(([t, , m]) => {
+    net.set(t, (net.get(t) || 0) + m); put.set(t, (put.get(t) || 0) + Math.max(0, m)); }));
+  let prev = sum(rows, r => valueAt(r, a));
+  for(let i = a + 1; i <= b; i++){
+    const t = daily.days[i], v = sum(rows, r => valueAt(r, i)), base = prev + (put.get(t) || 0);
+    if(base > 0) index *= Math.max(0, 1 + (v - prev - (net.get(t) || 0)) / base);
+    prev = v;
+    if(index >= peak){ peak = index; peakDay = i; }
+    const depth = peak > 0 ? index / peak * 100 - 100 : -100;
+    if(depth < worst.depth) worst = {depth, from: peakDay, to: i};
+    curve.push([t, depth]);
+  }
+  return {curve, ...worst, now: curve.length ? curve[curve.length-1][1] : 0};
+}
+function curveHTML(curve){
+  const low = Math.min(...curve.map(c => c[1]));
+  if(curve.length < 2 || low > -0.005) return emptyHTML('No fall from a peak in this period.');
+  const W = 1000, H = 180, x = i => (i / (curve.length - 1) * W).toFixed(1), y = d => (d / low * (H - 6)).toFixed(1);
+  const line = curve.map((c, i) => `${x(i)},${y(c[1])}`).join(' L');
+  const mid = curve[Math.floor((curve.length - 1) / 2)];
+  return `<div class="dd-plot" data-from="${curve[0][0]}"><div class="dd-y"><span>0%</span><span>${(low / 2).toFixed(1)}%</span><span>${low.toFixed(1)}%</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Fall from the peak, deepest ${low.toFixed(2)}%">
+      <path d="M0,0 L${line} L${W},0 Z" fill="var(--red)" opacity=".18"/><path d="M${line}" fill="none" stroke="var(--red)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="dd-x"><span>${dayLabel(curve[0][0])}</span><span>${dayLabel(mid[0])}</span><span>${dayLabel(curve[curve.length-1][0])}</span></div>`;
+}
+let ddPeriod = 'all';
+const PERIOD_NAMES = {'7d':'7D', '1m':'1M', '3m':'3M', '6m':'6M', ytd:'YTD', '12m':'12M', all:'All', custom:'Your dates'};
+const heldYears = () => [...new Set(daily.days.slice(1).map(t => String(new Date(t).getUTCFullYear())))].reverse().filter(y => +y < new Date().getUTCFullYear());
+function setDdPeriod(p){ ddPeriod = p; reportRange = {from:'', to:''}; renderView(); }
+function togglePeriod(p){
+  if(ui.periods.includes(p)) ui.periods = ui.periods.filter(x => x !== p);
+  else if(ui.periods.length + (reportRange.from || reportRange.to ? 1 : 0) >= 5){ toast('Five periods at most. Turn one off first'); return; }
+  else ui.periods = [...ui.periods, p];
+  saveUI(); renderView();
+}
+// Loading, failed or empty: what to show instead of a report on daily values
+function dailyGate(){
+  if(!tradedAssets().length) return emptyHTML('No trades yet.');
+  const d = dailyValues();
+  if(d.failed) return emptyHTML('The daily prices did not load. <button class="btn" onclick="retryDaily()">Try again</button>');
+  return d.rows ? '' : emptyHTML('Loading daily prices…');
+}
+const dailyNote = () => `Based on daily closes (crypto at 07:00 WIB), so short periods can differ slightly from the graph.${daily.flat ? ' Some IDX prices come from your trades.' : ''}`;
 
 const REPORT_BODY = {
   performance(){
@@ -3387,6 +3526,39 @@ const REPORT_BODY = {
         r => `<tr>${cells(assetCell(r.a, r.type), ...line([r]))}</tr>`, (label, list) => cells(label, ...line(list)))
       + '<div class="rep-note">Contribution = gain ÷ the cost of everything you have bought. The points add up to your Total Return.</div>';
   },
+  periods(){
+    const gate = dailyGate(); if(gate) return gate;
+    const ranged = reportRange.from || reportRange.to, order = ['7d','1m','3m','6m','ytd','12m',...heldYears(),'all'];
+    const picked = order.filter(p => ui.periods.includes(p)), full = ranged && picked.length >= 5;
+    const ids = ranged && !full ? [...picked, 'custom'] : picked;
+    const chips = `<div class="date-bar"><span class="chips-lbl">Periods</span>${order.map(p => `<button class="ychip dchip${picked.includes(p) ? ' active' : ''}" aria-pressed="${picked.includes(p)}" onclick="togglePeriod('${p}')">${PERIOD_NAMES[p] || p}</button>`).join('')}</div>`
+      + groupChips(['none','market','kind','sector']) + (full ? '<div class="rep-note">Turn one period off to add your own dates. Five fit side by side.</div>' : '');
+    if(!ids.length) return chips + emptyHTML('Pick at least one period.');
+    const spans = ids.map(periodDays), rows = [...daily.rows].sort((x, y) => valuePosition(y.a, y.type).valIDR - valuePosition(x.a, x.type).valIDR);
+    const line = list => spans.map(p => { const s = periodStats(list, p);
+      return s.pct === null ? DASH : `<div class="mp">${pctCell(s.pct)}<small>${fSigned(Math.round(s.gain)).replace('.00','')}</small></div>`; });
+    return chips + groupedTable(['Asset', ...ids.map(p => PERIOD_NAMES[p] || p)], rows,
+        r => `<tr>${cells(assetCell(r.a, r.type), ...line([r]))}</tr>`, (label, list) => cells(label, ...line(list)))
+      + `<div class="rep-note">Return = gain ÷ (value at the start + money added since), in IDR, with dividends. A dash means nothing was held. ${dailyNote()}</div>`;
+  },
+  drawdown(){
+    const gate = dailyGate(); if(gate) return gate;
+    const ranged = reportRange.from || reportRange.to, opts = ['1m','3m','6m','ytd','12m',...heldYears(),'all'];
+    const span = periodDays(ranged ? 'custom' : ddPeriod);
+    const chips = chipsHTML(opts.map(p => [p, PERIOD_NAMES[p] || p]), ranged ? '' : ddPeriod, 'setDdPeriod', 'Period');
+    const line = list => { const s = periodStats(list, span), d = drawdownOf(list, span), any = s.pct !== null;
+      return [pctCell(s.pct), !any ? DASH : `<span class="mono ${d.depth <= -0.005 ? 'neg' : ''}">${d.depth.toFixed(2)}%</span>`,
+        any && d.depth <= -0.005 ? `${dayLabel(daily.days[d.from])} – ${dayLabel(daily.days[d.to])}` : DASH,
+        !any || !list.some(r => valueAt(r, span.b) > 0) ? DASH : `<span class="mono">${d.now.toFixed(2)}%</span>`,
+        any && d.depth <= -0.005 ? `<span class="mono">${(s.pct / -d.depth).toFixed(2)}</span>` : DASH]; };
+    const rows = daily.rows.filter(r => periodStats([r], span).pct !== null)
+      .sort((x, y) => valuePosition(y.a, y.type).valIDR - valuePosition(x.a, x.type).valIDR);
+    if(!rows.length) return chips + emptyHTML('Nothing was held in this period.');
+    return chips + cardHTML('Fall From the Peak', 'Whole portfolio · %', curveHTML(drawdownOf(daily.rows, span).curve))
+      + tableHTML(['Asset','Return','Max drawdown','Peak – low','Now below peak','Return ÷ drawdown'],
+        rows.map(r => `<tr>${cells(assetCell(r.a, r.type), ...line([r]))}</tr>`), cells('Portfolio', ...line(daily.rows)))
+      + `<div class="rep-note">Money put in, sold or transferred out does not count as a rise or a fall. Return ÷ drawdown: higher means more return for the deepest fall. ${dailyNote()}</div>`;
+  },
   diversity(){
     const live = !divDate;
     let rows, day;
@@ -3394,7 +3566,7 @@ const REPORT_BODY = {
     else {
       const key = JSON.stringify([tradesOnly(S.crypto), tradesOnly(S.idx)]);
       day = divDays[divDate];
-      if(day?.key !== key){ loadDiversity(divDate, key); day = divDays[divDate]; }
+      if(day?.key !== key || (day.rows && rateMoved(day.rate))){ loadDiversity(divDate, key); day = divDays[divDate]; }
       rows = day.rows;
     }
     const chips = groupChips(['sector','kind','market','asset']);
@@ -3466,7 +3638,7 @@ const REPORT_BODY = {
 };
 // The date fields sit outside the part that is redrawn on price ticks, so typing is never cut off
 const REPORT_TOOLS = {diversity: `<label><span>Date</span> <input type="date" class="e-sm" id="rDate" onchange="setDivDate()"></label>`};
-['sold','dividends','trades'].forEach(k => { REPORT_TOOLS[k] = `<label><span>From</span> <input type="date" class="e-sm" id="rFrom" onchange="setReportRange()"></label>
+['sold','dividends','trades','periods','drawdown'].forEach(k => { REPORT_TOOLS[k] = `<label><span>From</span> <input type="date" class="e-sm" id="rFrom" onchange="setReportRange()"></label>
   <label><span>To</span> <input type="date" class="e-sm" id="rTo" onchange="setReportRange()"></label>`; });
 function renderReport(){
   if(!report) return setHTML('view-reports', reportListHTML());
